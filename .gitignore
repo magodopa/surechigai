@@ -1,0 +1,7 @@
+.DS_Store
+core/target/
+app/Generated/
+app/Info/
+app/build/
+app/*.xcodeproj
+app/local.yml

@@ -1,0 +1,68 @@
+name: Surechigai
+include:
+  - path: local.yml
+    required: false
+options:
+  bundleIdPrefix: dev.surechigai
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_INCLUDE_PATHS: $(SRCROOT)/Generated
+    OTHER_LDFLAGS: -lsurechigai_core
+    ENABLE_HARDENED_RUNTIME: NO
+x-sources: &sources
+  - Sources
+  - Generated/surechigai_core.swift
+targets:
+  SurechigaiMac:
+    type: application
+    platform: macOS
+    sources: *sources
+    info:
+      path: Info/Mac.plist
+      properties:
+        CFBundleDisplayName: すれ違い
+        NSBluetoothAlwaysUsageDescription: すれ違った人とプロフィールカードを交換するために Bluetooth を使います
+    settings:
+      base:
+        PRODUCT_NAME: Surechigai
+        PRODUCT_BUNDLE_IDENTIFIER: dev.surechigai.app
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/../core/target/release
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+  SurechigaiiOS:
+    type: application
+    platform: iOS
+    sources: *sources
+    info:
+      path: Info/iOS.plist
+      properties:
+        CFBundleDisplayName: すれ違い
+        NSBluetoothAlwaysUsageDescription: すれ違った人とプロフィールカードを交換するために Bluetooth を使います
+        UIBackgroundModes: [bluetooth-central, bluetooth-peripheral]
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+    settings:
+      base:
+        PRODUCT_NAME: Surechigai
+        PRODUCT_BUNDLE_IDENTIFIER: dev.surechigai.app
+        CODE_SIGN_STYLE: Automatic
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/../core/target/aarch64-apple-ios/release
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/../core/target/aarch64-apple-ios-sim/release
+schemes:
+  SurechigaiMac:
+    build:
+      targets:
+        SurechigaiMac: all
+    run:
+      config: Debug
+  SurechigaiiOS:
+    build:
+      targets:
+        SurechigaiiOS: all
+    run:
+      config: Debug

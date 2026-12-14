@@ -1,0 +1,20 @@
+[package]
+name = "surechigai-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+ciborium = "0.2.2"
+ed25519-dalek = { version = "3.0.0", features = ["rand_core"] }
+rand = "0.10.5"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_bytes = "0.11.19"
+thiserror = "2.0.21"
+uniffi = { version = "0.33.0", features = ["cli"] }
+
+[lib]
+crate-type = ["lib", "staticlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
