@@ -50,7 +50,11 @@ final class AppModel: ObservableObject {
     private func saveProfile() {
         UserDefaults.standard.set(name, forKey: "name")
         UserDefaults.standard.set(message, forKey: "message")
-        engine.setProfile(name: name, message: message, icon: Data())
+        do {
+            try engine.setProfile(name: name, message: message, icon: Data())
+        } catch {
+            append("プロフィールを保存できない: \(error)")
+        }
     }
 
     private func handle(_ card: Received) {

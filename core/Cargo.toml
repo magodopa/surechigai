@@ -7,6 +7,7 @@ edition = "2024"
 ciborium = "0.2.2"
 ed25519-dalek = { version = "3.0.0", features = ["rand_core"] }
 rand = "0.10.5"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_bytes = "0.11.19"
 thiserror = "2.0.21"
@@ -18,3 +19,6 @@ crate-type = ["lib", "staticlib"]
 [[bin]]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"
+
+[dev-dependencies]
+tempfile = "3.27.0"

@@ -2,7 +2,10 @@ use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use serde_bytes::ByteBuf;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub const MAX_NAME_CHARS: usize = 40;
+pub const MAX_MESSAGE_CHARS: usize = 140;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct Card {
     pub name: String,
     pub message: String,
@@ -22,6 +25,19 @@ struct Envelope {
 pub enum CardError {
     Malformed,
     BadSignature,
+    NameTooLong,
+    MessageTooLong,
+}
+
+/// 名前とひとことの文字数を検査する。保存時と受信時の両方で使う
+pub fn validate(card: &Card) -> Result<(), CardError> {
+    if card.name.chars().count() > MAX_NAME_CHARS {
+        return Err(CardError::NameTooLong);
+    }
+    if card.message.chars().count() > MAX_MESSAGE_CHARS {
+        return Err(CardError::MessageTooLong);
+    }
+    Ok(())
 }
 
 /// 署名済みカードを送信用バイト列にする
@@ -46,6 +62,7 @@ pub fn decode(bytes: &[u8]) -> Result<(Card, [u8; 32]), CardError> {
     key.verify_strict(&env.card, &sig)
         .map_err(|_| CardError::BadSignature)?;
     let card = ciborium::from_reader(&env.card[..]).map_err(|_| CardError::Malformed)?;
+    validate(&card)?;
     Ok((card, pubkey))
 }
 
@@ -86,6 +103,24 @@ mod tests {
         let last_card_byte = bytes.len() / 2;
         bytes[last_card_byte] ^= 0xff;
         assert!(decode(&bytes).is_err());
+    }
+
+    #[test]
+    fn text_limits_count_chars_and_apply_on_decode() {
+        let with = |name: usize, message: usize| Card {
+            name: "あ".repeat(name),
+            message: "い".repeat(message),
+            icon: vec![],
+        };
+        let k = key();
+        for (c, expected) in [
+            (with(40, 140), Ok(())),
+            (with(41, 0), Err(CardError::NameTooLong)),
+            (with(0, 141), Err(CardError::MessageTooLong)),
+        ] {
+            assert_eq!(validate(&c), expected);
+            assert_eq!(decode(&encode(&c, &k)).map(|_| ()), expected);
+        }
     }
 
     #[test]
