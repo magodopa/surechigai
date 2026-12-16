@@ -1,0 +1,12 @@
+node_modules/
+target/
+build.log
+.DS_Store
+src-tauri/icons/*
+!src-tauri/icons/icon.png
+!src-tauri/icons/icon.ico
+src-tauri/gen/schemas/
+src-tauri/gen/android/app/src/main/jniLibs/
+src-tauri/gen/android/app/src/main/java/uniffi/
+src-tauri/gen/android/**/build/
+src-tauri/gen/android/.gradle/

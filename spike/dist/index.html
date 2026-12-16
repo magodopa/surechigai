@@ -1,0 +1,92 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>spike</title>
+<style>
+  body { font-family: sans-serif; padding: 12px; }
+  button { font-size: 16px; padding: 10px 16px; margin: 4px 6px 4px 0; }
+  label { display: block; margin: 6px 0; }
+  input[type=text], input[type=number] { font-size: 16px; width: 6em; }
+  #err { color: #c00; font-weight: bold; }
+  pre, textarea { font-size: 10px; white-space: pre-wrap; word-break: break-all; }
+  textarea { width: 100%; height: 8em; display: none; }
+</style>
+</head>
+<body>
+<label>試行回数(0=連続広告) <input id="trials" type="number" inputmode="numeric" value="12"></label>
+<label>gap秒 <input id="gap" type="number" inputmode="numeric" value="60"></label>
+<label>接続するビット番号(空欄=接続しない) <input id="bit" type="text" inputmode="numeric" value=""></label>
+<label><input id="noadv" type="checkbox"> 広告しない</label>
+<button id="on">開始</button><button id="off">停止</button>
+<button id="reject">拒否モード切替</button><button id="clear">ログを消す</button>
+<p id="err"></p>
+<p id="status">...</p>
+<p id="summary"></p>
+<button id="copy">ログ全文をコピー</button>
+<textarea id="copybox" readonly></textarea>
+<pre id="log"></pre>
+<script>
+  const invoke = window.__TAURI__.core.invoke;
+  const $ = (id) => document.getElementById(id);
+  const err = (m) => { $('err').textContent = m || ''; };
+  let reject = false;
+
+  const show = (s) => {
+    reject = s.reject;
+    $('status').textContent = `動作中=${s.running} 状態=${s.phase} 拒否モード=${s.reject ? 'ON' : 'OFF'} pid=${s.pid}`;
+    $('summary').textContent = s.summary || '';
+    $('log').textContent = (s.log || []).join('\n');
+  };
+  const run = async (cmd, args) => {
+    try { show(await invoke(cmd, args)); }
+    catch (e) { err(String(e)); }
+  };
+
+  // 整数だけを受け付ける。範囲は Rust 側でも検査する
+  const int = (v, name) => {
+    if (!/^\d+$/.test(v.trim())) throw new Error(`${name}は0以上の整数`);
+    return parseInt(v.trim(), 10);
+  };
+
+  $('on').onclick = () => {
+    try {
+      err('');
+      const bitText = $('bit').value.trim();
+      run('spike_start', {
+        trials: int($('trials').value, '試行回数'),
+        gapSecs: int($('gap').value, 'gap秒'),
+        bit: bitText === '' ? null : int(bitText, 'ビット番号'),
+        noAdv: $('noadv').checked,
+      });
+    } catch (e) { err(e.message); }
+  };
+  $('off').onclick = () => { err(''); run('spike_stop'); };
+  $('reject').onclick = () => run('spike_set_reject', { on: !reject });
+  $('clear').onclick = () => run('spike_clear_log');
+
+  $('copy').onclick = async () => {
+    try {
+      const { text } = await invoke('spike_log_text');
+      try {
+        await navigator.clipboard.writeText(text);
+        err('コピーしました');
+        return;
+      } catch (_) { /* webview で使えない場合は下の代替へ */ }
+      // 代替: テキストエリアに出して選択し、execCommand でコピー。だめなら長押しで手動コピー
+      const box = $('copybox');
+      box.style.display = 'block';
+      box.value = text;
+      box.focus();
+      box.select();
+      err(document.execCommand('copy') ? 'コピーしました' : '下の枠を長押しして全選択・コピーしてください');
+    } catch (e) { err(String(e)); }
+  };
+
+  setInterval(() => run('spike_status'), 2000);
+  document.addEventListener('visibilitychange', () => run('spike_status'));
+  run('spike_status');
+</script>
+</body>
+</html>

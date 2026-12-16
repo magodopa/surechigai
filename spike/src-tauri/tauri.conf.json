@@ -1,0 +1,16 @@
+{
+  "productName": "spike",
+  "version": "0.1.0",
+  "identifier": "dev.surechigai.spike",
+  "build": { "frontendDist": "../dist" },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{ "title": "spike" }],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/icon.png"],
+    "android": { "minSdkVersion": 31 }
+  }
+}
