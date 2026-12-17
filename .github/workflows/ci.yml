@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  # stacked PR も確かめるため、ベースのブランチで絞らない
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: ツールを用意する
+        run: |
+          brew install xcodegen
+          rustup target add aarch64-apple-ios
+          xcodebuild -version
+          cargo --version
+
+      - name: Rust core をビルドする
+        run: script/build-core.sh
+
+      - name: Rust core のテスト
+        working-directory: core
+        run: cargo test
+
+      - name: macOS のテスト
+        working-directory: app
+        run: xcodebuild test -project Surechigai.xcodeproj -scheme SurechigaiMac -destination 'platform=macOS'
+
+      - name: iOS のビルド
+        working-directory: app
+        run: xcodebuild build -project Surechigai.xcodeproj -scheme SurechigaiiOS -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO
