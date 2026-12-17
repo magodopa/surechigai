@@ -1,3 +1,4 @@
+pub mod ble;
 pub mod card;
 pub mod chunk;
 pub mod engine;
