@@ -1,8 +1,9 @@
 import "@fontsource/dotgothic16";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HistoryItem } from "./api";
 import { NavBar, type Tab } from "./components/NavBar";
 import { PersonSheet } from "./components/PersonSheet";
+import { GateScreen } from "./screens/GateScreen";
 import { MeScreen } from "./screens/MeScreen";
 import { PeopleScreen } from "./screens/PeopleScreen";
 import { PlazaScreen } from "./screens/PlazaScreen";
@@ -10,11 +11,19 @@ import "./styles.css";
 import { useSurechigai } from "./useSurechigai";
 
 export default function App() {
-  const { startupError, profile, history, saveProfile } = useSurechigai();
+  const { startupError, profile, history, arrivals, saveProfile, welcomeAll } = useSurechigai();
   const [tab, setTab] = useState<Tab>("plaza");
+  const [gateOpen, setGateOpen] = useState(false);
   const [selected, setSelected] = useState<HistoryItem>();
   const loaded = profile !== undefined && history !== undefined;
 
+  // 開いたときに、まだ出迎えていない人がいれば、まずゲートで出迎える
+  const checkedOnOpen = useRef(false);
+  useEffect(() => {
+    if (!loaded || checkedOnOpen.current) return;
+    checkedOnOpen.current = true;
+    if (arrivals.length > 0) setGateOpen(true);
+  }, [loaded, arrivals.length]);
 
   // 起動時に core を開けなかったときは、理由だけを出す
   if (startupError) {
@@ -27,6 +36,20 @@ export default function App() {
 
   if (!loaded) return <div className="app app--message">よみこみ中…</div>;
 
+  if (gateOpen && arrivals.length > 0) {
+    return (
+      <div className="app">
+        <GateScreen
+          arrivals={arrivals}
+          onDone={() => {
+            welcomeAll();
+            setGateOpen(false);
+            setTab("plaza");
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -34,8 +57,8 @@ export default function App() {
         {tab === "plaza" && (
           <PlazaScreen
             encounters={history}
-            arrivalCount={0}
-            onOpenGate={() => {}}
+            arrivalCount={arrivals.length}
+            onOpenGate={() => setGateOpen(true)}
             onSelect={setSelected}
           />
         )}
