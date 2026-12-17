@@ -71,7 +71,11 @@ pub fn open_engine(data_dir: &Path) -> Result<Engine, StartupError> {
 /// 前に退避した鍵を上書きしないよう、退避先の名前に時刻を付ける
 pub fn regenerate_key(data_dir: &Path) -> Result<Engine, StartupError> {
     let key_path = data_dir.join(KEY_FILE);
-    let backup = data_dir.join(format!("{KEY_FILE}.old-{}", now_secs()));
+    // 作り直しに失敗してすぐやり直しても重ならないよう、ナノ秒まで付ける
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let backup = data_dir.join(format!("{KEY_FILE}.old-{nanos}"));
     match fs::rename(&key_path, backup) {
         Err(e) if e.kind() != ErrorKind::NotFound => {
             return Err(StartupError::new(format!(
