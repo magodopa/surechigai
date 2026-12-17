@@ -88,7 +88,7 @@ final class AppModel: ObservableObject {
 
     private func showActivity() {
         #if os(iOS)
-        let state = EncounterAttributes.ContentState(count: encounters.count, lastName: encounters.first?.name)
+        let state = EncounterState(count: encounters.count, lastName: encounters.first?.name)
         let content = ActivityContent(state: state, staleDate: nil)
         if let activity {
             Task { await activity.update(content) }

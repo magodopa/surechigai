@@ -18,7 +18,7 @@ struct EncounterLiveActivity: Widget {
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("すれ違い通信中").font(.headline)
-                    Text(lastLine(context.state)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(context.state.lastLine).font(.subheadline).foregroundStyle(.secondary)
                 }
                 Spacer()
                 CountText(count: context.state.count).font(.largeTitle.bold())
@@ -33,7 +33,7 @@ struct EncounterLiveActivity: Widget {
                     CountText(count: context.state.count).font(.title2.bold())
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text(lastLine(context.state)).foregroundStyle(.secondary)
+                    Text(context.state.lastLine).foregroundStyle(.secondary)
                 }
             } compactLeading: {
                 Image(systemName: "antenna.radiowaves.left.and.right")
@@ -43,11 +43,6 @@ struct EncounterLiveActivity: Widget {
                 CountText(count: context.state.count)
             }
         }
-    }
-
-    private func lastLine(_ state: EncounterAttributes.ContentState) -> String {
-        guard let name = state.lastName else { return "まだ誰ともすれ違っていない" }
-        return "最後: \(name.isEmpty ? "(名前なし)" : name)"
     }
 }
 

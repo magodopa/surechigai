@@ -81,6 +81,7 @@ targets:
     sources:
       - Tests
       - Sources/CardService.swift
+      - Shared
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
