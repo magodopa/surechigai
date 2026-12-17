@@ -478,16 +478,19 @@ mod tests {
             max_notify_len: 100,
         };
         assert!(!event(&a, subscribed, 0).is_empty());
+        event(&a, BleEvent::Connected { peer: peer("p:B") }, 0);
 
-        assert_eq!(event(&a, BleEvent::BluetoothOff, 1), vec![]);
+        // 時間切れを過ぎていても、OS が切った接続に切断を頼まない
+        let t = u64::from(CONNECT_TIMEOUT_SECS) + 1;
+        assert_eq!(event(&a, BleEvent::BluetoothOff, t), vec![]);
         // 送信待ちの断片は残っていない
         let sent = BleEvent::NotifySent { peer: peer("c:X") };
-        assert_eq!(event(&a, sent, 1), vec![]);
-        assert_eq!(event(&a, discovered(), 1), connect(0));
+        assert_eq!(event(&a, sent, t), vec![]);
+        assert_eq!(event(&a, discovered(), t), connect(0));
         // 残りを送っても完成しない
-        assert_eq!(event(&a, received(last), 1), vec![]);
+        assert_eq!(event(&a, received(last), t), vec![]);
         // 失敗の回数が残っていれば、ここで3回目になり再試行されない
-        assert_eq!(event(&a, connect_failed(), 1), connect(RETRY_DELAY_SECS));
+        assert_eq!(event(&a, connect_failed(), t), connect(RETRY_DELAY_SECS));
     }
 
     #[test]
