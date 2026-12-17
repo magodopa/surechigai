@@ -326,6 +326,14 @@ impl State {
                 None => vec![],
             },
             BleEvent::Tick => vec![],
+            // 接続や失敗の回数は捨てるが、成功の記録は残す(切り替えても同じ相手に再接続しない)
+            BleEvent::BluetoothOff => {
+                self.links.clear();
+                self.assembling.clear();
+                vec![]
+            }
+            BleEvent::BluetoothOn if self.store.enabled()? => vec![BleAction::StartRadio],
+            BleEvent::BluetoothOn => vec![],
             BleEvent::ConnectFailed { peer } => self.central_ended(peer),
             BleEvent::Ready {
                 peer,
