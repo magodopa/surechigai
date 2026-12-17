@@ -15,6 +15,7 @@ settings:
     ENABLE_HARDENED_RUNTIME: NO
 x-sources: &sources
   - Sources
+  - Shared
   - Generated/surechigai_core.swift
 targets:
   SurechigaiMac:
@@ -43,6 +44,7 @@ targets:
         CFBundleDisplayName: すれ違い
         NSBluetoothAlwaysUsageDescription: すれ違った人とプロフィールカードを交換するために Bluetooth を使います
         UIBackgroundModes: [bluetooth-central, bluetooth-peripheral]
+        NSSupportsLiveActivities: true
         UILaunchScreen: {}
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
@@ -53,6 +55,26 @@ targets:
         CODE_SIGN_STYLE: Automatic
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/../core/target/aarch64-apple-ios/release
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/../core/target/aarch64-apple-ios-sim/release
+    dependencies:
+      - target: SurechigaiWidget
+  SurechigaiWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widget
+      - Shared
+    info:
+      path: Info/Widget.plist
+      properties:
+        CFBundleDisplayName: すれ違い
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.surechigai.app.widget
+        CODE_SIGN_STYLE: Automatic
+        # Live Activity の表示に Rust core は使わない
+        OTHER_LDFLAGS: ""
   SurechigaiTests:
     type: bundle.unit-test
     platform: macOS
