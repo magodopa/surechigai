@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import "./App.css";
-import {
-  getHistory,
-  getProfile,
-  getStartupError,
-  saveProfile,
-  type HistoryItem,
-} from "./core";
+import { api, type HistoryItem } from "./api";
 
 const formatTime = (secs: number) =>
   new Date(secs * 1000).toLocaleTimeString("ja-JP", {
@@ -24,19 +18,19 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    getStartupError().then(setStartupError);
-    getProfile()
+    api.getStartupError().then(setStartupError);
+    api.getProfile()
       .then((p) => {
         setName(p.name);
         setMessage(p.message);
         setLoaded(true);
       }, () => {}); // 起動時のエラーは上部に出すので、ここでは無視する
-    getHistory().then(setHistory, () => {});
+    api.getHistory().then(setHistory, () => {});
   }, []);
 
   // 入力欄から離れたときに保存する
   const save = () =>
-    saveProfile(name, message).then(
+    api.saveProfile(name, message).then(
       () => setSaveError(""),
       (e) => setSaveError(String(e)),
     );
