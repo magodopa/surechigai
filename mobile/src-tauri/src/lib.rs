@@ -41,6 +41,14 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .map_err(|e| format!("データフォルダを取得できませんでした: {e}"))
+                // 開発ビルドの見本の履歴が本番の保存先に残らないよう、フォルダを分ける
+                .map(|dir| {
+                    if cfg!(debug_assertions) {
+                        dir.join("dev")
+                    } else {
+                        dir
+                    }
+                })
                 .and_then(|dir| backend::open_engine(&dir));
             app.manage(AppState(engine));
             Ok(())
