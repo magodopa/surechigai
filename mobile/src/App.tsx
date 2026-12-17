@@ -1,77 +1,49 @@
-import { useEffect, useState } from "react";
-import "./App.css";
-import { api, type HistoryItem } from "./api";
-
-const formatTime = (secs: number) =>
-  new Date(secs * 1000).toLocaleTimeString("ja-JP", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+import "@fontsource/dotgothic16";
+import { useState } from "react";
+import type { HistoryItem } from "./api";
+import { NavBar, type Tab } from "./components/NavBar";
+import { PersonSheet } from "./components/PersonSheet";
+import { MeScreen } from "./screens/MeScreen";
+import { PeopleScreen } from "./screens/PeopleScreen";
+import { PlazaScreen } from "./screens/PlazaScreen";
+import "./styles.css";
+import { useSurechigai } from "./useSurechigai";
 
 export default function App() {
-  const [startupError, setStartupError] = useState<string | null>(null);
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
-  const [saveError, setSaveError] = useState("");
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-  // 保存済みのプロフィールを読み終えるまで入力させない(読み込みが入力を上書きしないように)
-  const [loaded, setLoaded] = useState(false);
+  const { startupError, profile, history, saveProfile } = useSurechigai();
+  const [tab, setTab] = useState<Tab>("plaza");
+  const [selected, setSelected] = useState<HistoryItem>();
+  const loaded = profile !== undefined && history !== undefined;
 
-  useEffect(() => {
-    api.getStartupError().then(setStartupError);
-    api.getProfile()
-      .then((p) => {
-        setName(p.name);
-        setMessage(p.message);
-        setLoaded(true);
-      }, () => {}); // 起動時のエラーは上部に出すので、ここでは無視する
-    api.getHistory().then(setHistory, () => {});
-  }, []);
 
-  // 入力欄から離れたときに保存する
-  const save = () =>
-    api.saveProfile(name, message).then(
-      () => setSaveError(""),
-      (e) => setSaveError(String(e)),
+  // 起動時に core を開けなかったときは、理由だけを出す
+  if (startupError) {
+    return (
+      <div className="app app--message">
+        <p className="bubble">{startupError}</p>
+      </div>
     );
+  }
+
+  if (!loaded) return <div className="app app--message">よみこみ中…</div>;
+
 
   return (
-    <main>
-      <h1>すれ違い</h1>
-      {startupError && <p className="error">{startupError}</p>}
-
-      <h2>プロフィール</h2>
-      <input
-        placeholder="名前"
-        disabled={!loaded}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={save}
-      />
-      <input
-        placeholder="ひとこと"
-        disabled={!loaded}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        onBlur={save}
-      />
-      {saveError && <p className="error">{saveError}</p>}
-
-      <h2>すれ違った人</h2>
-      {history.length === 0 && <p className="sub">まだ誰ともすれ違っていない</p>}
-      <ul>
-        {history.map((h) => (
-          <li key={h.id}>
-            <div className="row">
-              <strong>{h.name || "(名前なし)"}</strong>
-              <span className="sub">
-                {h.count}回 {formatTime(h.last_seen_secs)}
-              </span>
-            </div>
-            {h.message && <div className="sub">{h.message}</div>}
-          </li>
-        ))}
-      </ul>
-    </main>
+    <div className="app">
+      <main className="app__main">
+        {tab === "plaza" && (
+          <PlazaScreen
+            encounters={history}
+            arrivalCount={0}
+            onOpenGate={() => {}}
+            onSelect={setSelected}
+          />
+        )}
+        {tab === "people" && <PeopleScreen encounters={history} onSelect={setSelected} />}
+        {tab === "me" && <MeScreen profile={profile} onSave={saveProfile} />}
+      </main>
+      <NavBar current={tab} onChange={setTab} />
+      <PersonSheet person={selected} onClose={() => setSelected(undefined)} />
+    </div>
   );
 }
