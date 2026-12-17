@@ -20,13 +20,17 @@ export default function App() {
   const [message, setMessage] = useState("");
   const [saveError, setSaveError] = useState("");
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  // 保存済みのプロフィールを読み終えるまで入力させない(読み込みが入力を上書きしないように)
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     getStartupError().then(setStartupError);
-    getProfile().then((p) => {
-      setName(p.name);
-      setMessage(p.message);
-    }, () => {}); // 起動時のエラーは上部に出すので、ここでは無視する
+    getProfile()
+      .then((p) => {
+        setName(p.name);
+        setMessage(p.message);
+        setLoaded(true);
+      }, () => {}); // 起動時のエラーは上部に出すので、ここでは無視する
     getHistory().then(setHistory, () => {});
   }, []);
 
@@ -45,12 +49,14 @@ export default function App() {
       <h2>プロフィール</h2>
       <input
         placeholder="名前"
+        disabled={!loaded}
         value={name}
         onChange={(e) => setName(e.target.value)}
         onBlur={save}
       />
       <input
         placeholder="ひとこと"
+        disabled={!loaded}
         value={message}
         onChange={(e) => setMessage(e.target.value)}
         onBlur={save}
