@@ -24,7 +24,6 @@ pub enum CardError {
     BadSignature,
 }
 
-/// 署名済みカードを送信用バイト列にする
 pub fn encode(card: &Card, key: &SigningKey) -> Vec<u8> {
     let card = to_cbor(card);
     let sig = key.sign(&card);

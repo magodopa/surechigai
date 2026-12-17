@@ -83,7 +83,6 @@ impl Engine {
         });
     }
 
-    /// 自分のカードを MTU 以内の断片にして返す
     pub fn outgoing_chunks(&self, mtu: u32) -> Result<Vec<Vec<u8>>, EngineError> {
         let mtu = usize::try_from(mtu).map_err(|_| EngineError::InvalidChunk)?;
         if mtu <= chunk::HEADER_LEN {
@@ -137,7 +136,6 @@ mod tests {
         e
     }
 
-    /// a の全断片を b に流し、完成した結果を返す
     fn send(a: &Engine, b: &Engine, now: u64) -> Option<Received> {
         a.outgoing_chunks(100)
             .unwrap()

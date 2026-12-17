@@ -1,7 +1,6 @@
 import Foundation
 import Security
 
-/// 端末の署名鍵の保管場所。初回だけ生成して Keychain に入れる
 enum Keychain {
     private static let base: [String: Any] = [
         kSecClass as String: kSecClassGenericPassword,
