@@ -1,11 +1,12 @@
 import { Icon } from "../pixel/Icon";
 import type { IconName } from "../pixel/icons";
 
-export type Tab = "plaza" | "people" | "me";
+export type Tab = "plaza" | "people" | "play" | "me";
 
 const TABS: { id: Tab; label: string; icon: IconName }[] = [
   { id: "plaza", label: "広場", icon: "plaza" },
   { id: "people", label: "みんな", icon: "people" },
+  { id: "play", label: "あそぶ", icon: "play" },
   { id: "me", label: "じぶん", icon: "me" },
 ];
 

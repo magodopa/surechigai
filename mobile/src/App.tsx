@@ -6,6 +6,7 @@ import { PersonSheet } from "./components/PersonSheet";
 import { GateScreen } from "./screens/GateScreen";
 import { MeScreen } from "./screens/MeScreen";
 import { PeopleScreen } from "./screens/PeopleScreen";
+import { PlayScreen } from "./screens/PlayScreen";
 import { PlazaScreen } from "./screens/PlazaScreen";
 import "./styles.css";
 import { useSurechigai } from "./useSurechigai";
@@ -63,6 +64,7 @@ export default function App() {
           />
         )}
         {tab === "people" && <PeopleScreen encounters={history} onSelect={setSelected} />}
+        {tab === "play" && <PlayScreen />}
         {tab === "me" && <MeScreen profile={profile} onSave={saveProfile} />}
       </main>
       <NavBar current={tab} onChange={setTab} />
