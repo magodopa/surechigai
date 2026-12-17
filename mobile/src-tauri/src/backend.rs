@@ -73,7 +73,7 @@ fn add_samples_if_empty(engine: &Engine, now: u64) -> Result<(), EngineError> {
         let sender = Engine::new(generate_secret_key(), None)?;
         sender.set_profile(name.into(), message.into(), vec![])?;
         for chunk in sender.outgoing_chunks(100)? {
-            engine.receive_chunk(format!("sample-{i}"), chunk, now - i * 900)?;
+            engine.receive_chunk(format!("sample-{i}"), chunk, now.saturating_sub(i * 900))?;
         }
     }
     Ok(())
