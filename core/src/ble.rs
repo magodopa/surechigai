@@ -43,6 +43,25 @@ pub enum BleEvent {
     Tick,
 }
 
+impl BleEvent {
+    /// 出来事の相手。`Tick` にはない
+    pub fn peer(&self) -> Option<&str> {
+        match self {
+            Self::Discovered { peer }
+            | Self::Connected { peer }
+            | Self::ConnectFailed { peer }
+            | Self::Ready { peer, .. }
+            | Self::WriteDone { peer }
+            | Self::WriteFailed { peer }
+            | Self::Subscribed { peer, .. }
+            | Self::NotifySent { peer }
+            | Self::ChunkReceived { peer, .. }
+            | Self::Disconnected { peer } => Some(peer),
+            Self::Tick => None,
+        }
+    }
+}
+
 /// core がネイティブに頼む、次にやること
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum BleAction {
@@ -87,6 +106,8 @@ pub struct Link {
     pub failures: u32,
     /// `Connected` を受けた時刻。時間切れで切断を頼んだら None に戻す
     pub connected_at: Option<u64>,
+    /// 時間切れや書き込みの失敗で切断を頼んだ。`Disconnected` まで送受信の出来事を無視する
+    pub closing: bool,
 }
 
 impl Link {
@@ -331,6 +352,25 @@ mod tests {
         assert_eq!(event(&a, BleEvent::Tick, 111), vec![]);
         let disconnected = BleEvent::Disconnected { peer: peer("p:B") };
         assert_eq!(event(&a, disconnected, 111), connect(RETRY_DELAY_SECS));
+    }
+
+    #[test]
+    fn events_after_timeout_only_disconnect() {
+        let a = engine("あ", 10);
+        event(&a, discovered(), 100);
+        event(&a, BleEvent::Connected { peer: peer("p:B") }, 100);
+        let ready = || BleEvent::Ready {
+            peer: peer("p:B"),
+            max_write_len: 20,
+        };
+        // 時間切れと同時に届いた Ready にも、遅れて届いた出来事にも送信を頼まない
+        let disconnect = vec![BleAction::Disconnect { peer: peer("p:B") }];
+        assert_eq!(event(&a, ready(), 110), disconnect);
+        assert_eq!(event(&a, ready(), 111), vec![]);
+        let write_done = BleEvent::WriteDone { peer: peer("p:B") };
+        assert_eq!(event(&a, write_done, 111), vec![]);
+        let disconnected = BleEvent::Disconnected { peer: peer("p:B") };
+        assert_eq!(event(&a, disconnected, 112), connect(RETRY_DELAY_SECS));
     }
 
     #[test]

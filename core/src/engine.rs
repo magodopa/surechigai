@@ -258,6 +258,7 @@ impl State {
                 Some(t) if now_secs < t => link.connected_at = Some(now_secs),
                 Some(t) if now_secs - t >= timeout => {
                     link.connected_at = None;
+                    link.closing = true;
                     actions.push(BleAction::Disconnect { peer: peer.clone() });
                 }
                 _ => {}
@@ -292,6 +293,17 @@ impl State {
     }
 
     fn handle(&mut self, event: BleEvent, now_secs: u64) -> Result<Vec<BleAction>, EngineError> {
+        let closing = event
+            .peer()
+            .and_then(|p| self.links.get(p))
+            .is_some_and(|l| l.closing);
+        let ends_link = matches!(
+            event,
+            BleEvent::Disconnected { .. } | BleEvent::ConnectFailed { .. }
+        );
+        if closing && !ends_link {
+            return Ok(vec![]);
+        }
         Ok(match event {
             BleEvent::Discovered { peer } => {
                 if self.links.contains_key(&peer) || self.succeeded.contains_key(&peer) {
@@ -343,7 +355,12 @@ impl State {
                     }
                 }
             }
-            BleEvent::WriteFailed { peer } => vec![BleAction::Disconnect { peer }],
+            BleEvent::WriteFailed { peer } => {
+                if let Some(link) = self.links.get_mut(&peer) {
+                    link.closing = true;
+                }
+                vec![BleAction::Disconnect { peer }]
+            }
             BleEvent::Subscribed {
                 peer,
                 max_notify_len,
