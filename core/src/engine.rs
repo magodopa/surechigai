@@ -3,7 +3,10 @@ use std::sync::Mutex;
 
 use ed25519_dalek::SigningKey;
 
-use crate::ble::{BleAction, BleEvent, Link, MAX_BLE_CHUNK};
+use crate::ble::{
+    BleAction, BleEvent, CONNECT_TIMEOUT_SECS, Link, MAX_BLE_CHUNK, MAX_FAILURES,
+    RECONNECT_COOLDOWN_SECS, RETRY_DELAY_SECS,
+};
 use crate::card::{self, Card, CardError};
 use crate::chunk::{self, Reassembler};
 pub use crate::store::REENCOUNTER_SECS;
@@ -61,6 +64,8 @@ struct State {
     store: Store,
     assembling: HashMap<String, Assembly>,
     links: HashMap<String, Link>,
+    /// 交換に成功した相手と、`Disconnect` を頼んだ時刻
+    succeeded: HashMap<String, u64>,
 }
 
 /// 組み立て中のカード。last_chunk_secs は最後に断片を受け取った時刻
@@ -87,6 +92,7 @@ impl Engine {
                 store: Store::open(db_path.as_deref())?,
                 assembling: HashMap::new(),
                 links: HashMap::new(),
+                succeeded: HashMap::new(),
             }),
         })
     }
@@ -233,25 +239,82 @@ impl State {
         self.links.get_mut(peer)?.pending.pop_front()
     }
 
+    /// 時間切れの接続の切断を頼み、再接続しない期間を過ぎた記録を捨ててから、出来事を処理する
     fn on_event(&mut self, event: BleEvent, now_secs: u64) -> Result<Vec<BleAction>, EngineError> {
+        // 時計が戻ったときは記録を残す(早く再接続しないほうに倒す)
+        self.succeeded
+            .retain(|_, t| now_secs.saturating_sub(*t) < RECONNECT_COOLDOWN_SECS);
+        let mut actions = self.expire_links(now_secs);
+        actions.extend(self.handle(event, now_secs)?);
+        Ok(actions)
+    }
+
+    fn expire_links(&mut self, now_secs: u64) -> Vec<BleAction> {
+        let timeout = u64::from(CONNECT_TIMEOUT_SECS);
+        let mut actions = vec![];
+        for (peer, link) in self.links.iter_mut().filter(|(_, l)| !l.done()) {
+            match link.connected_at {
+                // 時計が戻ったら、そこから数え直す
+                Some(t) if now_secs < t => link.connected_at = Some(now_secs),
+                Some(t) if now_secs - t >= timeout => {
+                    link.connected_at = None;
+                    actions.push(BleAction::Disconnect { peer: peer.clone() });
+                }
+                _ => {}
+            }
+        }
+        actions
+    }
+
+    /// 自分が接続した相手との接続が終わった。交換が済んでいなければ失敗として再試行を頼む
+    fn central_ended(&mut self, peer: String) -> Vec<BleAction> {
+        let Some(link) = self.links.remove(&peer) else {
+            return vec![];
+        };
+        let failures = link.failures + 1;
+        if !link.central || link.done() || failures >= MAX_FAILURES {
+            return vec![];
+        }
+        self.links.insert(peer.clone(), Link::new_central(failures));
+        vec![BleAction::Connect {
+            peer,
+            delay_secs: RETRY_DELAY_SECS,
+        }]
+    }
+
+    /// 交換が済んでいれば成功した時刻を記録して切断を頼む
+    fn disconnect_if_done(&mut self, peer: String, now_secs: u64) -> Vec<BleAction> {
+        if !self.links.get(&peer).is_some_and(Link::done) {
+            return vec![];
+        }
+        self.succeeded.insert(peer.clone(), now_secs);
+        vec![BleAction::Disconnect { peer }]
+    }
+
+    fn handle(&mut self, event: BleEvent, now_secs: u64) -> Result<Vec<BleAction>, EngineError> {
         Ok(match event {
             BleEvent::Discovered { peer } => {
-                if self.links.contains_key(&peer) {
+                if self.links.contains_key(&peer) || self.succeeded.contains_key(&peer) {
                     vec![]
                 } else {
-                    let link = Link {
-                        central: true,
-                        ..Link::default()
-                    };
-                    self.links.insert(peer.clone(), link);
-                    vec![BleAction::Connect { peer }]
+                    self.links.insert(peer.clone(), Link::new_central(0));
+                    vec![BleAction::Connect {
+                        peer,
+                        delay_secs: 0,
+                    }]
                 }
             }
-            BleEvent::Connected { .. } => vec![],
-            BleEvent::ConnectFailed { peer } => {
-                self.links.remove(&peer);
-                vec![]
-            }
+            BleEvent::Connected { peer } => match self.links.get_mut(&peer) {
+                Some(link) => {
+                    link.connected_at = Some(now_secs);
+                    vec![BleAction::ScheduleTick {
+                        after_secs: CONNECT_TIMEOUT_SECS,
+                    }]
+                }
+                None => vec![],
+            },
+            BleEvent::Tick => vec![],
+            BleEvent::ConnectFailed { peer } => self.central_ended(peer),
             BleEvent::Ready {
                 peer,
                 max_write_len,
@@ -276,10 +339,7 @@ impl State {
                     Some(chunk) => vec![BleAction::Write { peer, chunk }],
                     None => {
                         link.wrote_all = true;
-                        link.done()
-                            .then_some(BleAction::Disconnect { peer })
-                            .into_iter()
-                            .collect()
+                        self.disconnect_if_done(peer, now_secs)
                     }
                 }
             }
@@ -324,16 +384,13 @@ impl State {
                 let mut actions = vec![BleAction::Received { card }];
                 if let Some(link) = self.links.get_mut(&peer).filter(|l| l.central) {
                     link.received = true;
-                    if link.done() {
-                        actions.push(BleAction::Disconnect { peer });
-                    }
+                    actions.extend(self.disconnect_if_done(peer, now_secs));
                 }
                 actions
             }
             BleEvent::Disconnected { peer } => {
-                self.links.remove(&peer);
                 self.assembling.remove(&peer);
-                vec![]
+                self.central_ended(peer)
             }
         })
     }
