@@ -101,6 +101,9 @@ pub fn profile(engine: &Engine) -> Result<Profile, String> {
 
 /// アイコンは画面から編集しないので、保存済みのものを引き継ぐ
 pub fn save_profile(engine: &Engine, name: String, message: String) -> Result<(), String> {
+    if name.trim().is_empty() && engine.enabled().map_err(storage_error)? {
+        return Err("ONの間は名前を空にできません".into());
+    }
     let icon = engine
         .profile()
         .map_err(storage_error)?
@@ -126,6 +129,33 @@ pub fn history(engine: &Engine) -> Result<Vec<HistoryItem>, String> {
             count: e.count,
         })
         .collect())
+}
+
+#[derive(Serialize)]
+pub struct Status {
+    /// 保存してあるONかOFFかの設定
+    pub enabled: bool,
+    /// ONなのに交換が動いていない理由(トグルの下に出す)
+    pub reason: Option<String>,
+}
+
+/// `unavailable` はこの環境でBLEを使えない理由(パソコンなど)。
+/// 権限の拒否・Bluetoothのオフ・広告の非対応は、あとでBLEの層から来る(#7)
+pub fn status(engine: &Engine, unavailable: Option<&str>) -> Result<Status, String> {
+    let enabled = engine.enabled().map_err(storage_error)?;
+    Ok(Status {
+        enabled,
+        reason: unavailable.filter(|_| enabled).map(String::from),
+    })
+}
+
+pub fn set_enabled(engine: &Engine, on: bool) -> Result<(), String> {
+    if on && profile(engine)?.name.trim().is_empty() {
+        return Err("名前を入れてからONにしてください".into());
+    }
+    engine
+        .set_enabled(on)
+        .map_err(|e| format!("保存できませんでした: {e}"))
 }
 
 fn storage_error(e: EngineError) -> String {
@@ -182,6 +212,45 @@ mod tests {
         assert_eq!(
             save_profile(&e, String::new(), "い".repeat(141)),
             Err("ひとことは140文字までです".into())
+        );
+        assert_eq!(profile(&e).unwrap().name, "あ");
+    }
+
+    #[test]
+    fn cannot_turn_on_without_a_name() {
+        let e = memory_engine();
+        let err = Err("名前を入れてからONにしてください".to_string());
+        assert_eq!(set_enabled(&e, true), err);
+        save_profile(&e, "  ".into(), String::new()).unwrap();
+        assert_eq!(set_enabled(&e, true), err);
+        save_profile(&e, "あ".into(), String::new()).unwrap();
+        set_enabled(&e, true).unwrap();
+        assert!(status(&e, None).unwrap().enabled);
+    }
+
+    #[test]
+    fn status_reason_appears_only_when_on() {
+        let e = memory_engine();
+        save_profile(&e, "あ".into(), String::new()).unwrap();
+        assert_eq!(status(&e, Some("理由")).unwrap().reason, None);
+        set_enabled(&e, true).unwrap();
+        assert_eq!(
+            status(&e, Some("理由")).unwrap().reason.as_deref(),
+            Some("理由")
+        );
+        assert_eq!(status(&e, None).unwrap().reason, None);
+    }
+
+    #[test]
+    fn empty_name_is_rejected_only_while_on() {
+        let e = memory_engine();
+        save_profile(&e, "あ".into(), String::new()).unwrap();
+        save_profile(&e, String::new(), String::new()).unwrap();
+        save_profile(&e, "あ".into(), String::new()).unwrap();
+        set_enabled(&e, true).unwrap();
+        assert_eq!(
+            save_profile(&e, " ".into(), String::new()),
+            Err("ONの間は名前を空にできません".into())
         );
         assert_eq!(profile(&e).unwrap().name, "あ");
     }

@@ -2,7 +2,7 @@
 #[cfg_attr(mobile, allow(dead_code))]
 mod backend;
 
-use backend::{HistoryItem, Profile};
+use backend::{HistoryItem, Profile, Status};
 use surechigai_core::engine::Engine;
 use tauri::{Manager, State};
 
@@ -56,6 +56,26 @@ fn get_history(state: State<AppState>) -> Result<Vec<HistoryItem>, String> {
     backend::history(state.engine()?)
 }
 
+/// パソコンにはBLEの層がないので、ONにしても交換は動かない。スマホではBLEの層ができたら見直す(#7)
+const BLE_UNAVAILABLE: Option<&str> = if cfg!(desktop) {
+    Some("この環境では使えません")
+} else {
+    None
+};
+
+#[tauri::command]
+fn get_status(state: State<AppState>) -> Result<Status, String> {
+    backend::status(state.engine()?, BLE_UNAVAILABLE)
+}
+
+/// 保存したあとの状態を返す
+#[tauri::command]
+fn set_enabled(state: State<AppState>, on: bool) -> Result<Status, String> {
+    let engine = state.engine()?;
+    backend::set_enabled(engine, on)?;
+    backend::status(engine, BLE_UNAVAILABLE)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -68,7 +88,9 @@ pub fn run() {
             get_startup_error,
             get_profile,
             save_profile,
-            get_history
+            get_history,
+            get_status,
+            set_enabled
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
