@@ -67,10 +67,12 @@ pub fn open_engine(data_dir: &Path) -> Result<Engine, StartupError> {
 }
 
 /// 読めない署名鍵を新しいものに替えて開く。
-/// 一時的に読めないだけかもしれないので、古い鍵は消さずに残す
+/// 一時的に読めないだけかもしれないので、古い鍵は消さずに残す。
+/// 前に退避した鍵を上書きしないよう、退避先の名前に時刻を付ける
 pub fn regenerate_key(data_dir: &Path) -> Result<Engine, StartupError> {
     let key_path = data_dir.join(KEY_FILE);
-    match fs::rename(&key_path, data_dir.join(format!("{KEY_FILE}.old"))) {
+    let backup = data_dir.join(format!("{KEY_FILE}.old-{}", now_secs()));
+    match fs::rename(&key_path, backup) {
         Err(e) if e.kind() != ErrorKind::NotFound => {
             return Err(StartupError::new(format!(
                 "古い署名鍵を退避できませんでした: {e}"
@@ -247,10 +249,13 @@ mod tests {
         let key_path = dir.path().join(KEY_FILE);
         fs::write(&key_path, [1, 2, 3]).unwrap();
         regenerate_key(dir.path()).unwrap();
-        assert_eq!(
-            fs::read(dir.path().join("secret.key.old")).unwrap(),
-            [1, 2, 3]
-        );
+        let backups: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.to_string_lossy().contains("secret.key.old-"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read(&backups[0]).unwrap(), [1, 2, 3]);
         let new_key = fs::read(&key_path).unwrap();
         assert_eq!(new_key.len(), 32);
         open_engine(dir.path()).unwrap();
