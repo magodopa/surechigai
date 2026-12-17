@@ -1,9 +1,6 @@
 import CoreBluetooth
 import Foundation
 
-private let serviceUUID = CBUUID(string: "7B2E1A10-5C3D-4E8F-9A61-0D5B7C3E2F44")
-private let cardUUID = CBUUID(string: "7B2E1A11-5C3D-4E8F-9A61-0D5B7C3E2F44")
-
 /// 同じ相手への再接続を試すまでの間隔。重複の判定自体は Engine 側で行う
 private let retryInterval: TimeInterval = 30
 private let linkTimeout: TimeInterval = 20
@@ -74,11 +71,8 @@ final class BLEService: NSObject {
         if !running {
             peripheralManager.stopAdvertising()
         } else if !serviceAdded {
-            let char = CBMutableCharacteristic(
-                type: cardUUID, properties: [.write, .notify], value: nil, permissions: [.writeable])
-            let service = CBMutableService(type: serviceUUID, primary: true)
-            service.characteristics = [char]
-            characteristic = char
+            let service = makeCardService()
+            characteristic = service.characteristics?.first as? CBMutableCharacteristic
             peripheralManager.add(service)
         } else if !peripheralManager.isAdvertising {
             peripheralManager.startAdvertising([CBAdvertisementDataServiceUUIDsKey: [serviceUUID]])
@@ -217,9 +211,7 @@ extension BLEService: CBPeripheralManagerDelegate {
     func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
         // 登録済みのサービスをもう一度 add すると重複するので、復元したものを使う
         let services = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService] ?? []
-        guard let restored = services.first(where: { $0.uuid == serviceUUID }),
-              let char = restored.characteristics?.first(where: { $0.uuid == cardUUID }) as? CBMutableCharacteristic
-        else { return }
+        guard let char = restoredCardCharacteristic(in: services) else { return }
         characteristic = char
         serviceAdded = true
     }

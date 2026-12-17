@@ -53,6 +53,18 @@ targets:
         CODE_SIGN_STYLE: Automatic
         "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(SRCROOT)/../core/target/aarch64-apple-ios/release
         "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(SRCROOT)/../core/target/aarch64-apple-ios-sim/release
+  SurechigaiTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Sources/CardService.swift
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        OTHER_LDFLAGS: ""
 schemes:
   SurechigaiMac:
     build:
@@ -60,6 +72,9 @@ schemes:
         SurechigaiMac: all
     run:
       config: Debug
+    test:
+      targets:
+        - SurechigaiTests
   SurechigaiiOS:
     build:
       targets:
