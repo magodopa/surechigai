@@ -50,7 +50,7 @@ pub fn open_engine(data_dir: &Path) -> Result<Engine, String> {
     Ok(engine)
 }
 
-/// ponytail: 鍵は暗号化しない平文のファイル。今は Windows の開発用で、
+/// ponytail: 鍵は暗号化しない平文のファイル。パソコン(開発用)でだけ使い、
 /// スマホでは各 OS の安全な保管場所(Keychain / Keystore)を使う予定
 fn load_or_create_key(path: &Path) -> Result<Vec<u8>, String> {
     match fs::read(path) {
