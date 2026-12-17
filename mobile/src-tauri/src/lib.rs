@@ -2,58 +2,74 @@
 #[cfg_attr(mobile, allow(dead_code))]
 mod backend;
 
-use backend::{HistoryItem, Profile, Status};
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+use backend::{HistoryItem, Profile, StartupError, Status};
 use surechigai_core::engine::Engine;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 /// 署名鍵をファイルに置くのはパソコンだけ(開発用)。スマホでは各 OS の安全な保管場所を使う(#7、#8)
 #[cfg(desktop)]
-fn open_engine(app: &tauri::App) -> Result<Engine, String> {
+fn data_dir(app: &AppHandle) -> Result<PathBuf, StartupError> {
     let dir = app
         .path()
         .app_data_dir()
-        .map_err(|e| format!("データフォルダを取得できませんでした: {e}"))?;
+        .map_err(|e| StartupError::new(format!("データフォルダを取得できませんでした: {e}")))?;
     // 開発ビルドの見本の履歴が本番の保存先に残らないよう、フォルダを分ける
-    let dir = if cfg!(debug_assertions) {
+    Ok(if cfg!(debug_assertions) {
         dir.join("dev")
     } else {
         dir
-    };
-    backend::open_engine(&dir)
+    })
 }
 
 #[cfg(mobile)]
-fn open_engine(_app: &tauri::App) -> Result<Engine, String> {
-    Err("この端末ではまだ使えません(署名鍵の保管場所を準備中です)".into())
+fn data_dir(_app: &AppHandle) -> Result<PathBuf, StartupError> {
+    Err(StartupError::new(
+        "この端末ではまだ使えません(署名鍵の保管場所を準備中です)".into(),
+    ))
 }
 
-/// 起動時に Engine を開けなかったときは、その理由を持つ
-struct AppState(Result<Engine, String>);
+/// 起動時に Engine を開けなかったときは、その理由を持つ。鍵を作り直すと入れ替わる
+struct AppState(Mutex<Result<Engine, StartupError>>);
 
 impl AppState {
-    fn engine(&self) -> Result<&Engine, String> {
-        self.0.as_ref().map_err(|e| e.clone())
+    fn with_engine<T>(&self, f: impl FnOnce(&Engine) -> Result<T, String>) -> Result<T, String> {
+        match &*self.0.lock().unwrap() {
+            Ok(engine) => f(engine),
+            Err(e) => Err(e.message.clone()),
+        }
     }
 }
 
 #[tauri::command]
-fn get_startup_error(state: State<AppState>) -> Option<String> {
-    state.0.as_ref().err().cloned()
+fn get_startup_error(state: State<AppState>) -> Option<StartupError> {
+    state.0.lock().unwrap().as_ref().err().cloned()
+}
+
+/// 成功したら Engine を新しい鍵のものに入れ替える。失敗したときは今の状態のまま
+#[tauri::command]
+fn regenerate_key(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    let engine =
+        backend::regenerate_key(&data_dir(&app).map_err(|e| e.message)?).map_err(|e| e.message)?;
+    *state.0.lock().unwrap() = Ok(engine);
+    Ok(())
 }
 
 #[tauri::command]
 fn get_profile(state: State<AppState>) -> Result<Profile, String> {
-    backend::profile(state.engine()?)
+    state.with_engine(backend::profile)
 }
 
 #[tauri::command]
 fn save_profile(state: State<AppState>, name: String, message: String) -> Result<(), String> {
-    backend::save_profile(state.engine()?, name, message)
+    state.with_engine(|engine| backend::save_profile(engine, name, message))
 }
 
 #[tauri::command]
 fn get_history(state: State<AppState>) -> Result<Vec<HistoryItem>, String> {
-    backend::history(state.engine()?)
+    state.with_engine(backend::history)
 }
 
 /// パソコンにはBLEの層がないので、ONにしても交換は動かない。スマホではBLEの層ができたら見直す(#7)
@@ -65,27 +81,29 @@ const BLE_UNAVAILABLE: Option<&str> = if cfg!(desktop) {
 
 #[tauri::command]
 fn get_status(state: State<AppState>) -> Result<Status, String> {
-    backend::status(state.engine()?, BLE_UNAVAILABLE)
+    state.with_engine(|engine| backend::status(engine, BLE_UNAVAILABLE))
 }
 
 /// 保存したあとの状態を返す
 #[tauri::command]
 fn set_enabled(state: State<AppState>, on: bool) -> Result<Status, String> {
-    let engine = state.engine()?;
-    backend::set_enabled(engine, on)?;
-    backend::status(engine, BLE_UNAVAILABLE)
+    state.with_engine(|engine| {
+        backend::set_enabled(engine, on)?;
+        backend::status(engine, BLE_UNAVAILABLE)
+    })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {
-            let engine = open_engine(app);
-            app.manage(AppState(engine));
+            let engine = data_dir(app.handle()).and_then(|dir| backend::open_engine(&dir));
+            app.manage(AppState(Mutex::new(engine)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             get_startup_error,
+            regenerate_key,
             get_profile,
             save_profile,
             get_history,
