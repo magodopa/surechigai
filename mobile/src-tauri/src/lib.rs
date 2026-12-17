@@ -48,12 +48,17 @@ fn get_startup_error(state: State<AppState>) -> Option<StartupError> {
     state.0.lock().unwrap().as_ref().err().cloned()
 }
 
+/// 鍵が読めないときだけ作り直す(読めている鍵を消さないように)。
 /// 成功したら Engine を新しい鍵のものに入れ替える。失敗したときは今の状態のまま
 #[tauri::command]
 fn regenerate_key(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    let mut current = state.0.lock().unwrap();
+    if !matches!(&*current, Err(e) if e.key_unreadable) {
+        return Err("署名鍵は読めているので、作り直しません".into());
+    }
     let engine =
         backend::regenerate_key(&data_dir(&app).map_err(|e| e.message)?).map_err(|e| e.message)?;
-    *state.0.lock().unwrap() = Ok(engine);
+    *current = Ok(engine);
     Ok(())
 }
 
