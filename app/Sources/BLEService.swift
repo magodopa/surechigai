@@ -45,8 +45,12 @@ final class BLEService: NSObject {
         running = true
         if central == nil {
             // 生成すると Bluetooth の権限確認が出る。以降の状態は delegate から refresh する
-            central = CBCentralManager(delegate: self, queue: nil)
-            peripheralManager = CBPeripheralManager(delegate: self, queue: nil)
+            // 復元 ID を付けると、アプリが終了されても BLE のイベントで OS が起動し直し、willRestoreState が呼ばれる
+            central = CBCentralManager(
+                delegate: self, queue: nil, options: [CBCentralManagerOptionRestoreIdentifierKey: "surechigai.central"])
+            peripheralManager = CBPeripheralManager(
+                delegate: self, queue: nil,
+                options: [CBPeripheralManagerOptionRestoreIdentifierKey: "surechigai.peripheral"])
         } else {
             refresh()
         }
@@ -128,6 +132,12 @@ extension BLEService: CBCentralManagerDelegate {
         refresh()
     }
 
+    func centralManager(_ central: CBCentralManager, willRestoreState state: [String: Any]) {
+        // 途中の接続は引き継がず、スキャンの再開による再発見でやり直す
+        let restored = state[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        restored.forEach { central.cancelPeripheralConnection($0) }
+    }
+
     func centralManager(
         _ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
         advertisementData: [String: Any], rssi RSSI: NSNumber
@@ -202,6 +212,16 @@ extension BLEService: CBPeripheralManagerDelegate {
     func peripheralManagerDidUpdateState(_ peripheral: CBPeripheralManager) {
         onLog?("Peripheral: \(peripheral.state.rawValue)")
         refresh()
+    }
+
+    func peripheralManager(_ peripheral: CBPeripheralManager, willRestoreState dict: [String: Any]) {
+        // 登録済みのサービスをもう一度 add すると重複するので、復元したものを使う
+        let services = dict[CBPeripheralManagerRestoredStateServicesKey] as? [CBMutableService] ?? []
+        guard let restored = services.first(where: { $0.uuid == serviceUUID }),
+              let char = restored.characteristics?.first(where: { $0.uuid == cardUUID }) as? CBMutableCharacteristic
+        else { return }
+        characteristic = char
+        serviceAdded = true
     }
 
     func peripheralManager(_ peripheral: CBPeripheralManager, didAdd service: CBService, error: Error?) {

@@ -35,15 +35,19 @@ final class AppModel: ObservableObject {
         ble.onReceived = { [weak self] card in Task { @MainActor in self?.handle(card) } }
         ble.onLog = { [weak self] text in Task { @MainActor in self?.append(text) } }
         saveProfile()
+        // OS が BLE のイベントでアプリを起動し直したときも、画面を開かずに交換を続けるため
+        if defaults.bool(forKey: "running") { start() }
     }
 
     func start() {
         running = true
+        UserDefaults.standard.set(true, forKey: "running")
         ble.start()
     }
 
     func stop() {
         running = false
+        UserDefaults.standard.set(false, forKey: "running")
         ble.stop()
     }
 

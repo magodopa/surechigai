@@ -2,7 +2,8 @@ import SwiftUI
 
 @main
 struct SurechigaiApp: App {
-    @StateObject private var model = AppModel()
+    // @StateObject は画面ができるまで作られず、バックグラウンド起動では BLE が始まらないので、App の起動時に作る
+    private let model = AppModel()
 
     var body: some Scene {
         WindowGroup {
