@@ -153,6 +153,7 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::card::{MAX_MESSAGE_CHARS, MAX_NAME_CHARS};
 
     fn engine(name: &str) -> Engine {
         let e = Engine::new(generate_secret_key()).unwrap();
@@ -260,14 +261,20 @@ mod tests {
         let set = |name: usize, message: usize| {
             e.set_profile("あ".repeat(name), "い".repeat(message), vec![])
         };
-        set(40, 140).unwrap();
-        assert!(matches!(set(41, 0), Err(EngineError::NameTooLong)));
-        assert!(matches!(set(0, 141), Err(EngineError::MessageTooLong)));
+        set(MAX_NAME_CHARS, MAX_MESSAGE_CHARS).unwrap();
+        assert!(matches!(
+            set(MAX_NAME_CHARS + 1, 0),
+            Err(EngineError::NameTooLong)
+        ));
+        assert!(matches!(
+            set(0, MAX_MESSAGE_CHARS + 1),
+            Err(EngineError::MessageTooLong)
+        ));
         let s = e.state.lock().unwrap();
         let kept = s.profile.as_ref().unwrap();
         assert_eq!(
             (kept.name.chars().count(), kept.message.chars().count()),
-            (40, 140)
+            (MAX_NAME_CHARS, MAX_MESSAGE_CHARS)
         );
     }
 
@@ -275,7 +282,7 @@ mod tests {
     fn received_text_over_limit_is_invalid_card() {
         let b = engine("い");
         let key = SigningKey::from_bytes(&[5; 32]);
-        for (name, message) in [(41, 0), (0, 141)] {
+        for (name, message) in [(MAX_NAME_CHARS + 1, 0), (0, MAX_MESSAGE_CHARS + 1)] {
             let card = Card {
                 name: "あ".repeat(name),
                 message: "い".repeat(message),
@@ -297,9 +304,9 @@ mod tests {
     #[test]
     fn too_many_chunks_is_invalid_chunk() {
         let b = engine("い");
-        // total = 1025
+        let [hi, lo] = (chunk::MAX_CHUNKS as u16 + 1).to_be_bytes();
         assert!(matches!(
-            b.receive_chunk("p".into(), vec![0, 0, 4, 1, 0], 0),
+            b.receive_chunk("p".into(), vec![0, 0, hi, lo, 0], 0),
             Err(EngineError::InvalidChunk)
         ));
     }
@@ -307,7 +314,7 @@ mod tests {
     #[test]
     fn outgoing_rejects_card_needing_too_many_chunks() {
         let a = engine("あ");
-        a.set_profile("あ".into(), "".into(), vec![0; 2000])
+        a.set_profile("あ".into(), "".into(), vec![0; chunk::MAX_CHUNKS])
             .unwrap();
         assert!(matches!(
             a.outgoing_chunks(chunk::HEADER_LEN as u32 + 1),
