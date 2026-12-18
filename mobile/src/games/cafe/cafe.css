@@ -360,6 +360,7 @@
 }
 
 .cafe-slot {
+  position: relative;
   display: grid;
   place-items: center;
   width: 64px;
@@ -367,6 +368,21 @@
   padding: 0;
   border: var(--px) solid var(--ink);
   background: var(--cafe-surface);
+}
+
+.cafe-slot:active:not(.cafe-slot--empty) {
+  transform: translateY(2px);
+}
+
+.cafe-slot__remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  background: var(--ink);
+  color: var(--cafe-surface);
+  font-size: 14px;
+  line-height: 20px;
 }
 
 .cafe-slot--empty {
