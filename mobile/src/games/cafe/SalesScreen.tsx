@@ -4,6 +4,8 @@ import { avatarFor } from "../../pixel/avatarSprite";
 import { Sprite } from "../../pixel/Sprite";
 import { CafeScene } from "./CafeScene";
 import { recentPeople } from "./groups";
+import { HelperPicker } from "./HelperPicker";
+import { availableHelpers, type Helper } from "./helpers";
 import { openShop, SERVINGS, type Receipt } from "./sales";
 import { SalesReceipt } from "./SalesReceipt";
 import { COIN, dishSprite } from "./sprites";
@@ -22,12 +24,14 @@ interface Props {
 
 export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: Props) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [helper, setHelper] = useState<Helper | null>(null);
   const customers = recentPeople(deliveries, CUSTOMERS_IN_SCENE);
+  const helpers = availableHelpers(state, deliveries);
   const shelf = state.shelf;
   const hiddenDishes = shelf.length - DISHES_IN_SCENE;
 
   const handleOpen = () => {
-    const result = openShop(state, deliveries);
+    const result = openShop(state, deliveries, helper);
     onChange(result.state);
     setReceipt(result.receipt);
   };
@@ -81,6 +85,7 @@ export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: 
                     </li>
                   ))}
                 </ul>
+                {helpers.length > 0 && <HelperPicker helpers={helpers} selected={helper} onSelect={setHelper} />}
               </>
             )}
           </>
