@@ -22,12 +22,24 @@ export type GameState = {
   usedDeliveries: number[];
   shelf: Dish[];
   nextDishId: number;
+  /** すれ違った人の id → 手伝ってもらった回数 */
+  helped: Record<string, number>;
 };
 
 const INVALID_DATA = "喫茶のデータが壊れていて読めませんでした";
 
 export function initialState(): GameState {
-  return { version: 1, money: 300, knownRecipes: [], hints: {}, tools: [], usedDeliveries: [], shelf: [], nextDishId: 1 };
+  return {
+    version: 1,
+    money: 300,
+    knownRecipes: [],
+    hints: {},
+    tools: [],
+    usedDeliveries: [],
+    shelf: [],
+    nextDishId: 1,
+    helped: {},
+  };
 }
 
 /** 壊れたデータで黙ってはじめからにすると進み具合が消えてしまうので、読めなければ投げる */
@@ -85,17 +97,21 @@ function isDish(value: unknown): value is Dish {
   );
 }
 
+function isCounts(value: unknown): value is Record<string, number> {
+  return isObject(value) && Object.values(value).every(isNumber);
+}
+
 function isGameState(value: unknown): value is GameState {
   return (
     isObject(value) &&
     value.version === 1 &&
     isNumber(value.money) &&
     isArrayOf(isString)(value.knownRecipes) &&
-    isObject(value.hints) &&
-    Object.values(value.hints).every(isNumber) &&
+    isCounts(value.hints) &&
     isArrayOf(isString)(value.tools) &&
     isArrayOf(isNumber)(value.usedDeliveries) &&
     isArrayOf(isDish)(value.shelf) &&
-    isNumber(value.nextDishId)
+    isNumber(value.nextDishId) &&
+    isCounts(value.helped)
   );
 }
