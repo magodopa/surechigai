@@ -1,5 +1,5 @@
 // Tauri なしでブラウザから画面を確かめるための偽物。core.ts と同じ関数を同じ形で出す
-import type { HistoryItem, Profile, StartupError, Status } from "./core";
+import type { Delivery, HistoryItem, Profile, StartupError, Status } from "./core";
 
 const PEOPLE: Pick<HistoryItem, "name" | "message">[] = [
   { name: "たろう", message: "よろしく！" },
@@ -7,7 +7,17 @@ const PEOPLE: Pick<HistoryItem, "name" | "message">[] = [
   { name: "Alex", message: "Hello from Tokyo" },
   { name: "", message: "" },
   { name: "とても長い名前のひとがここにいますよ", message: "あ".repeat(140) },
+  { name: "みさき", message: "パンケーキ焼くのが得意" },
+  { name: "Ken", message: "Coffee is life" },
+  { name: "ゆうた", message: "散歩中です" },
+  { name: "さくら", message: "紅茶と本のある暮らし" },
+  { name: "Mina", message: "Looking for good bakeries" },
+  { name: "りく", message: "朝活しています" },
+  { name: "あおい", message: "はじめまして" },
+  { name: "Tom", message: "Just visiting" },
 ];
+
+const SEEDED_COUNT = 10;
 
 const now = () => Math.floor(Date.now() / 1000);
 const randomId = () =>
@@ -16,8 +26,35 @@ const randomId = () =>
 const ids = PEOPLE.map(randomId);
 let profile: Profile = { name: "", message: "" };
 const history = new Map<string, HistoryItem>(
-  PEOPLE.slice(0, 3).map((p, i) => [ids[i], { id: ids[i], ...p, last_seen_secs: now() - (i + 1) * 3600 * 7, count: i + 1 }]),
+  PEOPLE.slice(0, SEEDED_COUNT).map((p, i) => [ids[i], { id: ids[i], ...p, last_seen_secs: now() - (i + 1) * 3600 * 7, count: (i % 5) + 1 }]),
 );
+
+const DELIVERED: [person: number, ingredient: string][] = [
+  [0, "coffee_bean"],
+  [1, "milk"],
+  [2, "bread"],
+  [0, "strawberry"],
+  [3, "sugar"],
+  [4, "honey"],
+  [1, "egg"],
+  [2, "tea_leaf"],
+  [5, "bread"],
+  [6, "egg"],
+  [7, "strawberry"],
+  [8, "bread"],
+  [9, "butter"],
+  [10, "honey"],
+  [11, "milk"],
+  [12, "coffee_bean"],
+];
+const deliveries: Delivery[] = DELIVERED.map(([p, ingredient], i) => ({
+  id: i + 1,
+  from_id: ids[p],
+  from_name: PEOPLE[p].name,
+  ingredient,
+  received_at_secs: now() - (DELIVERED.length - i) * 3600,
+}));
+let game: string | null = null;
 
 // 使われ始めたら、20秒ごとに誰かとすれ違ったことにする。6時間以内の再会は回数を増やさない(core と同じ)
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -44,6 +81,11 @@ export const saveProfile = async (name: string, message: string): Promise<void> 
   if ([...name].length > 40) throw "名前は40文字までにしてください";
   if ([...message].length > 140) throw "ひとことは140文字までにしてください";
   profile = { name, message };
+};
+export const getDeliveries = async (): Promise<Delivery[]> => [...deliveries];
+export const loadGame = async (): Promise<string | null> => game;
+export const saveGame = async (json: string): Promise<void> => {
+  game = json;
 };
 export const setEnabled = async (on: boolean): Promise<Status> => {
   if (on && profile.name.trim() === "") throw "名前を入れてから ON にしてください";
