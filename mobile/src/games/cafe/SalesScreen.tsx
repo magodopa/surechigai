@@ -6,8 +6,10 @@ import { CafeScene } from "./CafeScene";
 import { recentPeople } from "./groups";
 import { HelperPicker } from "./HelperPicker";
 import { availableHelpers, type Helper } from "./helpers";
+import { prefersReducedMotion } from "./motion";
 import { openShop, SERVINGS, type Receipt } from "./sales";
 import { SalesReceipt } from "./SalesReceipt";
+import { SalesShow } from "./SalesShow";
 import { COIN, dishSprite } from "./sprites";
 import type { GameState } from "./state";
 
@@ -25,6 +27,7 @@ interface Props {
 export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: Props) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [helper, setHelper] = useState<Helper | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
   const customers = recentPeople(deliveries, CUSTOMERS_IN_SCENE);
   const helpers = availableHelpers(state, deliveries);
   const shelf = state.shelf;
@@ -34,7 +37,12 @@ export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: 
     const result = openShop(state, deliveries, helper);
     onChange(result.state);
     setReceipt(result.receipt);
+    setIsOpen(!prefersReducedMotion());
   };
+
+  if (receipt && isOpen) {
+    return <SalesShow receipt={receipt} startMoney={state.money - receipt.total} onFinish={() => setIsOpen(false)} />;
+  }
 
   const sceneLabel = receipt
     ? "料理が売れて、カウンターにお金が置いてある"
