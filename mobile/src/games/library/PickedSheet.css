@@ -1,0 +1,232 @@
+/* .sheet(styles.css)の上に重ねる。一覧だけがスクロールし、本の情報と「本棚に入れる」は見えたままにする */
+.library-picked[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  overflow: hidden;
+}
+
+.library-picked__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: var(--px) solid var(--ink);
+  background: var(--yellow);
+}
+
+.library-picked__header h2 {
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.library-picked__later {
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.library-picked__fixed {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 16px 0;
+}
+
+.library-picked__book {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.library-picked__cover {
+  flex: none;
+  width: 48px;
+  height: 64px;
+  border: var(--px) solid var(--ink);
+  box-shadow: inset 8px 0 0 rgb(58 42 92 / 0.25);
+}
+
+.library-picked__book-text {
+  min-width: 0;
+}
+
+.library-picked__series {
+  font-size: 20px;
+}
+
+.library-picked__genre {
+  padding: 0 8px;
+  border: var(--px) solid var(--ink);
+  font-size: 12px;
+}
+
+.library-picked__card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+}
+
+.library-picked__card h3,
+.library-picked__give-title {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.library-picked__slots {
+  display: flex;
+  gap: 8px;
+  height: 72px;
+  align-items: flex-end;
+  padding: 0 8px;
+  border: var(--px) solid var(--ink);
+  border-bottom-width: 8px;
+  background: #7a4520;
+}
+
+.library-picked__slot {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  height: 56px;
+  border: var(--px) dashed var(--ink-soft);
+  border-bottom: 0;
+  font-size: 14px;
+}
+
+.library-picked__slot--owned {
+  border-style: solid;
+  border-color: var(--ink);
+}
+
+.library-picked__slot--this {
+  border: var(--px) dashed var(--ink);
+  background: var(--paper);
+  animation: library-picked-blink 1s steps(1) infinite;
+}
+
+@keyframes library-picked-blink {
+  50% {
+    border-color: var(--pink);
+  }
+}
+
+.library-picked__note {
+  font-size: 14px;
+}
+
+.library-picked__shelve {
+  min-height: 48px;
+  background: var(--mint);
+}
+
+.library-picked__shelve:disabled {
+  background: var(--paper);
+  box-shadow: none;
+  color: var(--ink-soft);
+}
+
+.library-picked__helpers {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 16px calc(env(safe-area-inset-bottom) + 16px);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.library-picked__none {
+  padding: 8px 0;
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.library-picked__helper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: var(--px) dashed var(--ink-soft);
+}
+
+/* 絵の左右は透明なので、枠からはみ出させて場所を取らない */
+.library-picked__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 56px;
+}
+
+.library-picked__avatar svg {
+  flex: none;
+}
+
+.library-picked__helper-text {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.library-picked__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-picked__match {
+  background: var(--yellow);
+}
+
+.library-picked__helper-text b {
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.library-picked__give {
+  flex: none;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.library-picked__scroll {
+  padding: 16px 16px calc(env(safe-area-inset-bottom) + 16px);
+}
+
+.library-picked__result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 16px;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+  text-align: center;
+  animation: library-picked-pop 0.25s steps(3);
+}
+
+.library-picked__result-title {
+  font-size: 20px;
+}
+
+.library-picked__result p:nth-child(2) {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.library-picked__next {
+  min-height: 48px;
+  padding: 0 24px;
+}
+
+@keyframes library-picked-pop {
+  from {
+    scale: 0.9;
+  }
+}

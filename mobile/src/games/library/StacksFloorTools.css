@@ -1,0 +1,67 @@
+.library-stacks__lamp {
+  position: absolute;
+  z-index: 1;
+  bottom: 12px;
+  left: 16px;
+  pointer-events: none;
+}
+
+.library-stacks__lamp > svg,
+.library-stacks__truck > svg {
+  display: block;
+}
+
+/* 棚を照らす光 */
+.library-stacks__lamp::before {
+  content: "";
+  position: absolute;
+  bottom: 64px;
+  left: -12px;
+  width: 56px;
+  height: 56px;
+  outline: 12px solid color-mix(in srgb, var(--yellow) 15%, transparent);
+  background: color-mix(in srgb, var(--yellow) 25%, transparent);
+}
+
+.library-stacks__trucks {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+/* 狭い画面でも台車と重ならないように、右端から数えて置く。棚板の色は変数にないので直書き */
+.library-stacks__truck {
+  --right: calc(200px - var(--index) * 48px);
+
+  position: absolute;
+  right: var(--right);
+  bottom: 12px;
+  background: linear-gradient(#7a4520 0 0) 0 0 / 100% 28px no-repeat;
+}
+
+/* 満杯になったら、少し待ってから左へ運び出し、空で戻る。空にする時刻は useDelivery.ts と同じ */
+.library-stacks__truck--away {
+  animation: library-stacks-haul 3s 0.5s;
+}
+
+@keyframes library-stacks-haul {
+  0% {
+    transform: none;
+    animation-timing-function: steps(16);
+  }
+
+  35% {
+    transform: translateX(calc(var(--right) - 100cqw));
+  }
+
+  65% {
+    transform: translateX(calc(var(--right) - 100cqw));
+    animation-timing-function: steps(16);
+  }
+
+  100% {
+    transform: none;
+  }
+}

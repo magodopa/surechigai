@@ -1,6 +1,8 @@
 // Tauri なしでブラウザから画面を確かめるための偽物。core.ts と同じ関数を同じ形で出す
 import type { Delivery, HistoryItem, Profile, StartupError, Status } from "./core";
 
+export * from "./games/library/mock";
+
 const PEOPLE: Pick<HistoryItem, "name" | "message">[] = [
   { name: "たろう", message: "よろしく！" },
   { name: "はなこ", message: "カフェ巡りが好きです" },

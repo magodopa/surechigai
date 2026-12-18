@@ -10,6 +10,7 @@ use crate::ble::{
 use crate::card::{self, Card, CardError};
 use crate::chunk::{self, Reassembler};
 use crate::ingredient;
+use crate::library::game::Game;
 pub use crate::store::REENCOUNTER_SECS;
 use crate::store::{Delivery, HistoryEntry, Store, StoreError};
 
@@ -195,7 +196,53 @@ impl Engine {
     }
 }
 
+/// 書庫のゲーム。履歴を見るので、session.rs などから使う
+impl Engine {
+    /// 書庫のゲームを now まで進めてから f に渡し、保存する。まだ始めていなければ新しく作る
+    pub fn with_library<T>(
+        &self,
+        now_secs: u64,
+        f: impl FnOnce(&mut Game, &[HistoryEntry]) -> T,
+    ) -> Result<T, EngineError> {
+        let s = self.state.lock().unwrap();
+        let (mut game, people) = match s.advanced_library(now_secs)? {
+            Some(found) => found,
+            None => {
+                let people = s.store.history()?;
+                (Game::new(rand::random(), &people, now_secs), people)
+            }
+        };
+        let result = f(&mut game, &people);
+        s.store.set_library_game(&game)?;
+        Ok(result)
+    }
+
+    /// 始めていれば、保存せずに now まで進めた写しを f に渡す。始めていなければ None
+    pub fn peek_library<T>(
+        &self,
+        now_secs: u64,
+        f: impl FnOnce(&mut Game, &[HistoryEntry]) -> T,
+    ) -> Result<Option<T>, EngineError> {
+        let s = self.state.lock().unwrap();
+        Ok(s.advanced_library(now_secs)?
+            .map(|(mut game, people)| f(&mut game, &people)))
+    }
+}
+
 impl State {
+    /// 始めていれば、now まで進めたゲームと履歴を返す(保存はしない)
+    fn advanced_library(
+        &self,
+        now_secs: u64,
+    ) -> Result<Option<(Game, Vec<HistoryEntry>)>, EngineError> {
+        let Some(mut game) = self.store.library_game()? else {
+            return Ok(None);
+        };
+        let people = self.store.history()?;
+        game.advance(&people, now_secs);
+        Ok(Some((game, people)))
+    }
+
     fn outgoing_chunks(&self, mtu: usize) -> Result<Vec<Vec<u8>>, EngineError> {
         if mtu <= chunk::HEADER_LEN {
             return Err(EngineError::InvalidChunk);
@@ -232,6 +279,11 @@ impl State {
         };
         self.assembling.remove(peer);
         let (card, public_key) = card::decode(&bytes).map_err(|_| EngineError::InvalidCard)?;
+        // 記録すると最後に会った時刻が変わり、それまでの手伝いを計算できなくなるので、先にゲームを進める。
+        // ゲームの保存が壊れていても、すれちがいの記録は止めない
+        if let Ok(Some((game, _))) = self.advanced_library(now_secs) {
+            let _ = self.store.set_library_game(&game);
+        }
         let is_new = self.store.record_encounter(
             &public_key,
             &card,
@@ -647,6 +699,63 @@ mod tests {
         drop(e);
         let e = Engine::new(key, Some(path)).unwrap();
         assert_eq!(e.load_game().unwrap().as_deref(), Some("{}"));
+    }
+
+    #[test]
+    fn library_advances_for_each_visit_while_away() {
+        let (a, b) = (engine("あ"), engine("い"));
+        b.with_library(0, |_, _| ()).unwrap();
+        send(&a, &b, 1000).unwrap();
+        // 1回目の手伝いが終わった少しあとに、同じ人がもう一度来る
+        let second = 1000 + REENCOUNTER_SECS + 100;
+        send(&a, &b, second).unwrap();
+        // 休憩室なしの上限は12時間。1.1 は会った1人ぶんの全体の倍率
+        let limit = 12 * 60 * 60;
+        let helped = REENCOUNTER_SECS + (limit - second);
+        let checked = b
+            .peek_library(limit, |game, _| game.checked)
+            .unwrap()
+            .unwrap();
+        assert!((checked - 1.1 * helped as f64).abs() < 1e-6, "{checked}");
+    }
+
+    #[test]
+    fn library_is_not_created_by_encounters() {
+        let (a, b) = (engine("あ"), engine("い"));
+        send(&a, &b, 1000).unwrap();
+        assert!(b.peek_library(2000, |_, _| ()).unwrap().is_none());
+    }
+
+    #[test]
+    fn broken_library_does_not_stop_encounters() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("surechigai.db");
+        let b = Engine::new(generate_secret_key(), path.to_str().map(String::from)).unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute("INSERT INTO library_game (id, state) VALUES (1, x'ff')", [])
+            .unwrap();
+        send(&engine("あ"), &b, 1000).unwrap();
+        assert_eq!(b.history().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn library_continues_after_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir
+            .path()
+            .join("surechigai.db")
+            .to_str()
+            .unwrap()
+            .to_string();
+        let key = generate_secret_key();
+        let b = Engine::new(key.clone(), Some(path.clone())).unwrap();
+        b.with_library(0, |game, _| game.add_books(10.0)).unwrap();
+        drop(b);
+
+        let b = Engine::new(key, Some(path)).unwrap();
+        let shiori = b.peek_library(0, |game, _| game.shiori).unwrap();
+        assert_eq!(shiori, Some(10.0));
     }
 
     #[test]

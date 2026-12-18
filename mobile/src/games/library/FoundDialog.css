@@ -1,0 +1,43 @@
+.library-found {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--ink) 85%, transparent);
+}
+
+.library-found__dialog {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px;
+  border: var(--px) solid var(--ink);
+  background: var(--paper);
+  text-align: center;
+  animation: library-found-pop 0.3s steps(3);
+}
+
+@keyframes library-found-pop {
+  from {
+    transform: scale(0.6);
+  }
+}
+
+.library-found__title {
+  font-size: 28px;
+}
+
+.library-found__book {
+  padding: 4px 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--yellow);
+}
+
+.library-found__next {
+  min-height: 48px;
+  background: var(--pink);
+  color: var(--ink);
+}

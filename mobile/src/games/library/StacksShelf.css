@@ -1,0 +1,78 @@
+/* 木の色は変数にないので直書き */
+.library-stacks__case {
+  position: absolute;
+  inset: 0 12px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border: var(--px) solid var(--ink);
+  background: #a0612e;
+}
+
+.library-stacks__case--out {
+  transform: translateX(-110%);
+  animation: library-stacks-out 0.4s steps(8) 0.2s both;
+}
+
+.library-stacks__case--in {
+  animation: library-stacks-in 0.4s steps(8) 0.2s backwards;
+}
+
+@keyframes library-stacks-out {
+  from {
+    transform: none;
+  }
+}
+
+@keyframes library-stacks-in {
+  from {
+    transform: translateX(110%);
+  }
+}
+
+.library-stacks__row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 0 4px;
+  border-bottom: var(--px) solid var(--ink);
+  background: #7a4520;
+}
+
+.library-stacks__book {
+  flex: 1;
+  min-width: 0;
+  border: 2px solid var(--ink);
+  border-bottom: 0;
+}
+
+.library-stacks__book--gone {
+  visibility: hidden;
+}
+
+/* 引き抜かれて消える。動きを止める設定では、すぐ消える */
+.library-stacks__book--pulled {
+  position: relative;
+  z-index: 1;
+  opacity: 0;
+  animation: library-stacks-pull 0.45s steps(4);
+}
+
+@keyframes library-stacks-pull {
+  from {
+    opacity: 1;
+  }
+
+  60% {
+    opacity: 1;
+    transform: translateY(-20px) rotate(-10deg);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-28px) rotate(10deg);
+  }
+}
