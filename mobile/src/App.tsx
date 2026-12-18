@@ -5,9 +5,11 @@ import {
   getProfile,
   getStartupError,
   getStatus,
+  regenerateKey,
   saveProfile,
   setEnabled,
   type HistoryItem,
+  type StartupError,
   type Status,
 } from "./core";
 
@@ -18,7 +20,9 @@ const formatTime = (secs: number) =>
   });
 
 export default function App() {
-  const [startupError, setStartupError] = useState<string | null>(null);
+  const [startupError, setStartupError] = useState<StartupError | null>(null);
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const [resetError, setResetError] = useState("");
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [saveError, setSaveError] = useState("");
@@ -56,10 +60,32 @@ export default function App() {
       (e) => setSaveError(String(e)),
     );
 
+  // 作り直したあとは全部読み込み直す
+  const resetKey = () =>
+    regenerateKey().then(
+      () => location.reload(),
+      (e) => setResetError(String(e)),
+    );
+
   return (
     <main>
       <h1>すれ違い</h1>
-      {startupError && <p className="error">{startupError}</p>}
+      {startupError && <p className="error">{startupError.message}</p>}
+      {startupError?.key_unreadable &&
+        (confirmingReset ? (
+          <>
+            <p className="error">
+              鍵を作り直すと、これまですれ違った相手からは別の人として扱われます。プロフィールと履歴は残ります。
+            </p>
+            <div className="row">
+              <button onClick={resetKey}>作り直す</button>
+              <button onClick={() => setConfirmingReset(false)}>やめる</button>
+            </div>
+          </>
+        ) : (
+          <button onClick={() => setConfirmingReset(true)}>鍵を作り直す</button>
+        ))}
+      {resetError && <p className="error">{resetError}</p>}
 
       <h2>プロフィール</h2>
       <input
