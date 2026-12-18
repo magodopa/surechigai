@@ -31,6 +31,10 @@
   background: var(--ink);
 }
 
+.app:has(.screen--game) .nav {
+  display: none;
+}
+
 .game-bar {
   display: flex;
   align-items: center;
