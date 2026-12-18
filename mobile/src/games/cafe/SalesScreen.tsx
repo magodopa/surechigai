@@ -4,7 +4,8 @@ import { avatarFor } from "../../pixel/avatarSprite";
 import { Sprite } from "../../pixel/Sprite";
 import { CafeScene } from "./CafeScene";
 import { recentPeople } from "./groups";
-import { openShop, type Receipt } from "./sales";
+import { openShop, SERVINGS, type Receipt } from "./sales";
+import { SalesReceipt } from "./SalesReceipt";
 import { COIN, dishSprite } from "./sprites";
 import type { GameState } from "./state";
 
@@ -26,7 +27,7 @@ export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: 
   const hiddenDishes = shelf.length - DISHES_IN_SCENE;
 
   const handleOpen = () => {
-    const result = openShop(state);
+    const result = openShop(state, deliveries);
     onChange(result.state);
     setReceipt(result.receipt);
   };
@@ -42,15 +43,13 @@ export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: 
       <CafeScene label={sceneLabel} money={state.money}>
         <div className="cafe-window" />
         <div className="cafe-visitors">
-          {customers.map((id) => (
+          {customers.map(({ id }) => (
             <Sprite key={id} {...avatarFor(id)} scale={3} />
           ))}
         </div>
         <div className="cafe-served">
           {receipt
-            ? receipt.lines
-                .slice(0, DISHES_IN_SCENE)
-                .map((line) => <Sprite key={line.dishId} {...COIN} scale={3} />)
+            ? receipt.orders.map((order) => <Sprite key={order.customer.id} {...COIN} scale={3} />)
             : shelf.slice(0, DISHES_IN_SCENE).map((dish) => <Sprite key={dish.id} {...dishSprite(dish.category)} scale={2} />)}
           {!receipt && hiddenDishes > 0 && <span className="cafe-more">+{hiddenDishes}</span>}
         </div>
@@ -66,7 +65,7 @@ export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: 
               <p className="cafe-empty">棚に料理がありません。キッチンで作った料理が、ここに並びます</p>
             ) : (
               <>
-                <p className="cafe-sub">棚に {shelf.length}品 並んでいます</p>
+                <p className="cafe-sub">棚に {shelf.length}品 並んでいます。1品で{SERVINGS}人前出せます</p>
                 <ul className="cafe-list">
                   {shelf.map((dish) => (
                     <li key={dish.id} className="cafe-row">
@@ -110,50 +109,6 @@ export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: 
           </div>
         )}
       </div>
-    </>
-  );
-}
-
-function SalesReceipt({ receipt, money }: { receipt: Receipt; money: number }) {
-  const namesOf = (dishIds: number[]) =>
-    receipt.lines.filter((line) => dishIds.includes(line.dishId)).map((line) => line.name);
-
-  return (
-    <>
-      <h2 className="cafe-title">売上</h2>
-      <p className="cafe-sub">棚の料理が、すべて売れました</p>
-      <div className="cafe-receipt">
-        <ul>
-          {receipt.lines.map((line) => (
-            <li key={line.dishId} className="cafe-receipt__line">
-              <span>{line.name}</span>
-              <span>{line.price}</span>
-            </li>
-          ))}
-        </ul>
-        {receipt.sets.length > 0 && (
-          <ul className="cafe-receipt__sets">
-            {receipt.sets.map((set) => (
-              <li key={set.dishIds.join("-")} className="cafe-receipt__line">
-                <span>
-                  {set.name}
-                  <span className="cafe-soft cafe-receipt__covered">{namesOf(set.dishIds).join("・")}</span>
-                </span>
-                <span>×{set.multiplier}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="cafe-receipt__total">
-          <span>売上</span>
-          <span>+{receipt.total.toLocaleString()}</span>
-        </p>
-      </div>
-      <p className="cafe-balance">
-        <span className="cafe-soft">いまのお金</span>
-        <Sprite {...COIN} scale={2} />
-        {money.toLocaleString()}
-      </p>
     </>
   );
 }
