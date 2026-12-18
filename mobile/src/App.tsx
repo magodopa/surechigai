@@ -7,6 +7,7 @@ import { useMyAvatar } from "./avatar/myAvatar";
 import { AvatarMakerScreen } from "./screens/AvatarMakerScreen";
 import { GateScreen } from "./screens/GateScreen";
 import { MeScreen } from "./screens/MeScreen";
+import { OnboardingScreen } from "./screens/OnboardingScreen";
 import { PeopleScreen } from "./screens/PeopleScreen";
 import { PlayScreen } from "./screens/PlayScreen";
 import { PlazaScreen } from "./screens/PlazaScreen";
@@ -18,12 +19,17 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("plaza");
   const [gateOpen, setGateOpen] = useState(false);
   const [makerOpen, setMakerOpen] = useState(false);
-  const [myAvatar, saveMyAvatar] = useMyAvatar();
+  const [myAvatar, saveMyAvatar, madeAvatar] = useMyAvatar();
+  /** はじめの設定を出しているか。名前かアバターがまだのときに出す */
+  const [settingUp, setSettingUp] = useState<boolean>();
   const [selected, setSelected] = useState<HistoryItem>();
   const loaded = profile !== undefined && history !== undefined;
 
   // 開いたときに、まだ出迎えていない人がいれば、まずゲートで出迎える
   const checkedOnOpen = useRef(false);
+  useEffect(() => {
+    if (loaded && settingUp === undefined) setSettingUp(!profile.name || !madeAvatar);
+  }, [loaded, settingUp, profile, madeAvatar]);
   useEffect(() => {
     if (!loaded || checkedOnOpen.current) return;
     checkedOnOpen.current = true;
@@ -39,7 +45,24 @@ export default function App() {
     );
   }
 
-  if (!loaded) return <div className="app app--message">よみこみ中…</div>;
+  if (!loaded || settingUp === undefined) return <div className="app app--message">よみこみ中…</div>;
+
+  if (settingUp) {
+    return (
+      <div className="app">
+        <OnboardingScreen
+          initial={profile}
+          onFinish={async (p, avatar) => {
+            const error = await saveProfile(p);
+            if (error) return error;
+            saveMyAvatar(avatar);
+            setSettingUp(false);
+            setTab("plaza");
+          }}
+        />
+      </div>
+    );
+  }
 
   if (makerOpen) {
     return (
