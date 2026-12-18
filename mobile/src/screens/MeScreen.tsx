@@ -7,6 +7,7 @@ import { Avatar } from "../pixel/Avatar";
 interface Props {
   profile: Profile;
   avatar: AvatarSettings;
+  onEditAvatar: () => void;
   /** すれ違い通信の ON/OFF。読み込み中は undefined */
   status: Status | undefined;
   /** 失敗したら画面に出せる日本語の文を返す */
@@ -15,7 +16,7 @@ interface Props {
   onToggle: (on: boolean) => Promise<string | undefined>;
 }
 
-export function MeScreen({ profile, avatar, status, onSave, onToggle }: Props) {
+export function MeScreen({ profile, avatar, status, onEditAvatar, onSave, onToggle }: Props) {
   const [name, setName] = useState(profile.name);
   const [message, setMessage] = useState(profile.message);
   const [saveStatus, setSaveStatus] = useState<string>();
@@ -29,6 +30,9 @@ export function MeScreen({ profile, avatar, status, onSave, onToggle }: Props) {
       <h1 className="screen-title">じぶん</h1>
       <div className="me-card">
         <Avatar settings={avatar} scale={2} bob />
+        <button className="px-button" onClick={onEditAvatar}>
+          アバターをつくる
+        </button>
         <p className="me-card__hint">すれちがった人には、このカードが届きます</p>
       </div>
       <form

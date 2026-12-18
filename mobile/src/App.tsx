@@ -4,6 +4,7 @@ import type { HistoryItem } from "./api";
 import { NavBar, type Tab } from "./components/NavBar";
 import { PersonSheet } from "./components/PersonSheet";
 import { useMyAvatar } from "./avatar/myAvatar";
+import { AvatarMakerScreen } from "./screens/AvatarMakerScreen";
 import { GateScreen } from "./screens/GateScreen";
 import { MeScreen } from "./screens/MeScreen";
 import { PeopleScreen } from "./screens/PeopleScreen";
@@ -17,7 +18,8 @@ export default function App() {
   const { startupError, profile, history, arrivals, status, saveProfile, setEnabled, regenerateKey, welcomeAll } = useSurechigai();
   const [tab, setTab] = useState<Tab>("plaza");
   const [gateOpen, setGateOpen] = useState(false);
-  const [myAvatar] = useMyAvatar();
+  const [makerOpen, setMakerOpen] = useState(false);
+  const [myAvatar, saveMyAvatar] = useMyAvatar();
   const [selected, setSelected] = useState<HistoryItem>();
   const loaded = profile !== undefined && history !== undefined;
 
@@ -33,6 +35,21 @@ export default function App() {
   if (startupError) return <StartupErrorScreen error={startupError} onRegenerateKey={regenerateKey} />;
 
   if (!loaded) return <div className="app app--message">よみこみ中…</div>;
+
+  if (makerOpen) {
+    return (
+      <div className="app">
+        <AvatarMakerScreen
+          initial={myAvatar}
+          onSave={(a) => {
+            saveMyAvatar(a);
+            setMakerOpen(false);
+          }}
+          onCancel={() => setMakerOpen(false)}
+        />
+      </div>
+    );
+  }
 
   if (gateOpen && arrivals.length > 0) {
     return (
@@ -63,7 +80,16 @@ export default function App() {
         )}
         {tab === "people" && <PeopleScreen encounters={history} onSelect={setSelected} />}
         {tab === "play" && <PlayScreen />}
-        {tab === "me" && <MeScreen profile={profile} avatar={myAvatar} status={status} onSave={saveProfile} onToggle={setEnabled} />}
+        {tab === "me" && (
+          <MeScreen
+            profile={profile}
+            avatar={myAvatar}
+            status={status}
+            onEditAvatar={() => setMakerOpen(true)}
+            onSave={saveProfile}
+            onToggle={setEnabled}
+          />
+        )}
       </main>
       <NavBar current={tab} onChange={setTab} />
       <PersonSheet person={selected} onClose={() => setSelected(undefined)} />
