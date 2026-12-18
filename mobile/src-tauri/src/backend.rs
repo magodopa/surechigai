@@ -1,5 +1,6 @@
 //! Tauri に依存しない部分。core の Engine を開き、画面向けの形に変換する
 
+use std::collections::HashMap;
 use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
@@ -32,6 +33,17 @@ pub struct HistoryItem {
     pub message: String,
     pub last_seen_secs: u64,
     pub count: u64,
+}
+
+#[derive(Serialize)]
+pub struct DeliveryItem {
+    pub id: u64,
+    /// 届けてくれた相手の公開鍵(16進)。HistoryItem の id と同じ
+    pub from_id: String,
+    /// 履歴にいなければ空
+    pub from_name: String,
+    pub ingredient: String,
+    pub received_at_secs: u64,
 }
 
 /// Engine を開けなかった理由。画面に出す日本語の文を持つ
@@ -180,13 +192,48 @@ pub fn history(engine: &Engine) -> Result<Vec<HistoryItem>, String> {
     Ok(entries
         .into_iter()
         .map(|e| HistoryItem {
-            id: e.public_key.iter().map(|b| format!("{b:02x}")).collect(),
+            id: hex(&e.public_key),
             name: e.name,
             message: e.message,
             last_seen_secs: e.last_seen_secs,
             count: e.count,
         })
         .collect())
+}
+
+/// 名前は届いたときではなく、履歴にある最新のものを出す
+pub fn deliveries(engine: &Engine) -> Result<Vec<DeliveryItem>, String> {
+    let names: HashMap<_, _> = engine
+        .history()
+        .map_err(storage_error)?
+        .into_iter()
+        .map(|e| (e.public_key, e.name))
+        .collect();
+    let deliveries = engine.deliveries().map_err(storage_error)?;
+    Ok(deliveries
+        .into_iter()
+        .map(|d| DeliveryItem {
+            id: d.id,
+            from_id: hex(&d.public_key),
+            from_name: names.get(&d.public_key).cloned().unwrap_or_default(),
+            ingredient: d.ingredient,
+            received_at_secs: d.received_at_secs,
+        })
+        .collect())
+}
+
+pub fn load_game(engine: &Engine) -> Result<Option<String>, String> {
+    engine.load_game().map_err(storage_error)
+}
+
+pub fn save_game(engine: &Engine, json: String) -> Result<(), String> {
+    engine
+        .save_game(json)
+        .map_err(|e| format!("保存できませんでした: {e}"))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 #[derive(Serialize)]
@@ -275,6 +322,26 @@ mod tests {
         let names: Vec<_> = items.iter().map(|i| i.name.as_str()).collect();
         assert_eq!(names, ["さくら", "はると", "みお"]);
         assert_eq!(items[0].id.len(), 64);
+    }
+
+    #[test]
+    fn deliveries_carry_sender_id_and_name() {
+        let e = memory_engine();
+        add_samples_if_empty(&e, 100_000).unwrap();
+        let ids: Vec<_> = history(&e).unwrap().into_iter().map(|i| i.id).collect();
+        let items = deliveries(&e).unwrap();
+        let names: Vec<_> = items.iter().map(|d| d.from_name.as_str()).collect();
+        assert_eq!(names, ["さくら", "はると", "みお"]);
+        assert_eq!(items[0].from_id, ids[0]);
+        assert_eq!(items[0].received_at_secs, 100_000 - 900);
+    }
+
+    #[test]
+    fn game_state_round_trip() {
+        let e = memory_engine();
+        assert_eq!(load_game(&e).unwrap(), None);
+        save_game(&e, r#"{"coins":3}"#.into()).unwrap();
+        assert_eq!(load_game(&e).unwrap().as_deref(), Some(r#"{"coins":3}"#));
     }
 
     #[test]

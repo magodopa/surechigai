@@ -1,0 +1,688 @@
+/* 喫茶だけで使う色。アプリ全体の色より彩度を抑えて、落ち着いたお店にする */
+.cafe {
+  --cafe-wall: #f2e6d1;
+  --cafe-wall-band: #e8d9be;
+  --cafe-sky: #b7d3dd;
+  --cafe-wood: #a26e4a;
+  --cafe-wood-top: #b9845a;
+  --cafe-plank: #8e6042;
+  --cafe-paper: #f3ebdc;
+  --cafe-paper-dot: #f9f3e8;
+  --cafe-surface: #fffcf6;
+  --cafe-line: #ede3d2;
+  --cafe-tag: #eaddc6;
+  --cafe-tag-rare: #f3dfa2;
+  --cafe-warn: #9a4b40;
+
+  /* カウンターの天板の高さ。人や料理はここに乗せる */
+  --cafe-counter-top: 164px;
+  --cafe-scene-height: 232px;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--cafe-paper);
+}
+
+.cafe--message {
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+
+.cafe-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: var(--px) solid var(--ink);
+  background: var(--cafe-wall-band);
+}
+
+.cafe-tabs__item {
+  min-height: 44px;
+  padding: 8px 0 6px;
+  border: 0;
+  background: none;
+  font-size: 14px;
+}
+
+.cafe-tabs__item.is-current {
+  background: var(--cafe-surface);
+  box-shadow: inset 0 calc(var(--px) * -1) 0 var(--cafe-wood);
+}
+
+.cafe-save-error {
+  padding: 8px 16px;
+  border-bottom: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+  color: var(--cafe-warn);
+  font-size: 14px;
+}
+
+/* ---- お店の絵 ---- */
+
+.cafe-scene {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  height: var(--cafe-scene-height);
+  overflow: hidden;
+  background: var(--cafe-wall);
+}
+
+.cafe-scene__art {
+  position: absolute;
+  inset: 0;
+}
+
+.cafe-scene__band {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 16px;
+  background: var(--cafe-wall-band);
+}
+
+.cafe-scene__counter {
+  position: absolute;
+  inset: var(--cafe-counter-top) 0 0;
+  border-top: var(--px) solid var(--ink);
+  background:
+    linear-gradient(var(--cafe-wood-top) 0 12px, var(--ink) 12px 16px, transparent 16px),
+    repeating-linear-gradient(90deg, transparent 0 96px, var(--cafe-plank) 96px 100px),
+    var(--cafe-wood);
+}
+
+.cafe-money {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 8px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+}
+
+.cafe-window {
+  position: absolute;
+  top: 32px;
+  right: 26px;
+  width: 88px;
+  height: 88px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-sky);
+}
+
+.cafe-window::before,
+.cafe-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  background: var(--ink);
+}
+
+.cafe-window::before {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--px) / 2);
+  width: var(--px);
+}
+
+.cafe-window::after {
+  left: 0;
+  right: 0;
+  top: calc(50% - var(--px) / 2);
+  height: var(--px);
+}
+
+.cafe-window--wide {
+  right: 34px;
+  width: 136px;
+  height: 100px;
+}
+
+.cafe-window__cloud {
+  position: absolute;
+  top: 16px;
+  left: 12px;
+}
+
+.cafe-window-sill {
+  position: absolute;
+  top: 132px;
+  right: 26px;
+  width: 152px;
+  height: 12px;
+  border-top: var(--px) solid var(--ink);
+  background: var(--cafe-wood);
+}
+
+.cafe-shelf {
+  position: absolute;
+  top: 52px;
+  left: 24px;
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  width: 144px;
+  padding: 0 12px 12px;
+  background: linear-gradient(to top, var(--ink) 0 var(--px), var(--cafe-wood) var(--px) 12px, transparent 12px);
+}
+
+.cafe-visitors,
+.cafe-counter-items {
+  position: absolute;
+  bottom: calc(100% - var(--cafe-counter-top));
+  display: flex;
+  align-items: flex-end;
+}
+
+.cafe-visitors {
+  left: 28px;
+  gap: 16px;
+}
+
+.cafe-visitor {
+  position: relative;
+}
+
+.cafe-visitor__parcel {
+  position: absolute;
+  left: 8px;
+  bottom: -8px;
+}
+
+.cafe-counter-items {
+  left: 0;
+  right: 0;
+  justify-content: center;
+  gap: 24px;
+}
+
+.cafe-dish {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.cafe-steam {
+  animation: cafe-steam 2s steps(1) infinite;
+}
+
+@keyframes cafe-steam {
+  50% {
+    translate: 0 -6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cafe-steam {
+    animation: none;
+  }
+}
+
+/* ---- 下の紙 ---- */
+
+.cafe-panel {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
+  border-top: var(--px) solid var(--ink);
+  background:
+    radial-gradient(var(--cafe-paper-dot) 2px, transparent 2px) 0 0 / 16px 16px,
+    var(--cafe-paper);
+}
+
+.cafe-title {
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.cafe-sub {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.cafe-sub--prefix {
+  margin-top: 0;
+}
+
+.cafe-soft {
+  color: var(--ink-soft);
+}
+
+.cafe-empty {
+  margin-top: 16px;
+  padding: 16px;
+  border: var(--px) dashed var(--ink-soft);
+  background: var(--cafe-surface);
+  font-size: 14px;
+}
+
+.cafe-list {
+  margin: 16px 0 0;
+  padding: 0 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+  list-style: none;
+}
+
+.cafe-person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.cafe-list > li + li {
+  border-top: var(--px) solid var(--cafe-line);
+}
+
+.cafe-person__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cafe-person__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cafe-stars {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.cafe-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cafe-tags--used {
+  margin-top: 12px;
+  gap: 8px;
+}
+
+.cafe-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  background: var(--cafe-tag);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cafe-tag--rare {
+  background: var(--cafe-tag-rare);
+}
+
+.cafe-dish-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.cafe-rank {
+  padding: 0 8px;
+  background: var(--cafe-tag);
+}
+
+.cafe-price {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- なべと冷蔵庫 ---- */
+
+.cafe-pot {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cafe-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 56px;
+  padding: 0;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+}
+
+.cafe-slot:active:not(.cafe-slot--empty) {
+  transform: translateY(2px);
+}
+
+.cafe-slot__remove {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 20px;
+  background: var(--ink);
+  color: var(--cafe-surface);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.cafe-slot--empty {
+  border-style: dashed;
+  border-color: var(--ink-soft);
+  background: transparent;
+}
+
+.cafe-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 20px;
+}
+
+.cafe-heading h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.cafe-heading span {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.cafe-fridge {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cafe-fridge__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 2px 4px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cafe-fridge__item:active:not(:disabled) {
+  background: var(--cafe-tag);
+}
+
+.cafe-fridge__item:disabled {
+  opacity: 0.5;
+}
+
+.cafe-fridge__count {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  padding: 0 4px;
+  background: var(--ink);
+  color: var(--cafe-surface);
+  line-height: 1.5;
+}
+
+.cafe-note {
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.cafe-reason {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--cafe-warn);
+}
+
+/* ---- ボタン ---- */
+
+.cafe-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.cafe-actions--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cafe .px-button {
+  min-height: 52px;
+  padding: 12px 8px;
+  background: var(--cafe-surface);
+}
+
+.cafe .cafe-button--primary {
+  background: var(--yellow);
+  font-size: 18px;
+}
+
+/* ---- 営業 ---- */
+
+/* 料理はお客さんの手前、カウンターの天板の上に置く */
+.cafe-served {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% - var(--cafe-counter-top) - 8px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.cafe-more {
+  align-self: center;
+  padding: 0 4px;
+  background: var(--ink);
+  color: var(--cafe-surface);
+  font-size: 12px;
+}
+
+.cafe-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.cafe-receipt {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+}
+
+.cafe-receipt ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cafe-receipt__line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.cafe-receipt__leftovers {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: var(--px) solid var(--cafe-line);
+  font-size: 12px;
+}
+
+.cafe-order {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.cafe-order__name,
+.cafe-order__set {
+  display: block;
+  font-size: 12px;
+}
+
+.cafe-order__set {
+  width: fit-content;
+  padding: 0 4px;
+  background: var(--cafe-tag-rare);
+}
+
+.cafe-receipt__total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: var(--px) solid var(--ink);
+  font-size: 20px;
+}
+
+.cafe-balance {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ---- お手伝い ---- */
+
+.cafe-helpers__note {
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+
+.cafe-helpers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cafe-helper {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: var(--px) solid var(--cafe-line);
+  background: var(--cafe-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cafe-helper:active {
+  translate: 0 2px;
+}
+
+.cafe-helper[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--cafe-tag-rare);
+}
+
+.cafe-helper__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- ショップ ---- */
+
+.cafe-panel--plain {
+  border-top: 0;
+}
+
+.cafe-shop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cafe-shop-head .cafe-balance {
+  margin-top: 0;
+}
+
+.cafe-heading + .cafe-list,
+.cafe-heading + .cafe-empty {
+  margin-top: 8px;
+}
+
+.cafe-shop-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.cafe-shop-item__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.cafe-shop-item__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cafe .cafe-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+
+.cafe-small {
+  font-size: 12px;
+}
+
+.cafe-tag--unknown {
+  padding: 2px 10px;
+  color: var(--ink-soft);
+}
