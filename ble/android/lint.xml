@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- UniFFI の生成コードは java.lang.ref.Cleaner(API 33)を使うが、なければ実行時に JNA の Cleaner に切り替わる -->
+    <issue id="NewApi">
+        <ignore path="build/generated/**" />
+    </issue>
+</lint>

@@ -70,6 +70,8 @@ rust {
 }
 
 dependencies {
+    implementation(project(":surechigai-ble"))
+    implementation("net.java.dev.jna:jna:5.17.0@aar")
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.activity:activity-ktx:1.10.1")

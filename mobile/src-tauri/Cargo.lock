@@ -3069,6 +3069,7 @@ name = "surechigai-mobile"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
  "surechigai-core",
  "tauri",
  "tauri-build",
