@@ -568,6 +568,48 @@
   margin-top: 12px;
 }
 
+/* ---- お手伝い ---- */
+
+.cafe-helpers__note {
+  margin: 4px 0 8px;
+  font-size: 12px;
+}
+
+.cafe-helpers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cafe-helper {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 4px;
+  border: var(--px) solid var(--cafe-line);
+  background: var(--cafe-surface);
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.cafe-helper:active {
+  translate: 0 2px;
+}
+
+.cafe-helper[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--cafe-tag-rare);
+}
+
+.cafe-helper__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---- ショップ ---- */
 
 .cafe-panel--plain {
