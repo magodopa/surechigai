@@ -1,6 +1,7 @@
 import "./library.css";
 import { useState } from "react";
 import { FoundDialog } from "./FoundDialog";
+import { StacksTab } from "./StacksTab";
 import { StatusBar } from "./StatusBar";
 import { TabBar, type Tab } from "./TabBar";
 import { useLibrary } from "./useLibrary";
@@ -20,7 +21,7 @@ export function LibraryGame() {
           {error}
         </p>
       )}
-      <div className="library__body" />
+      <div className="library__body">{tab === "stacks" && <StacksTab state={state} actions={actions} />}</div>
       <TabBar tab={tab} onChange={setTab} />
       {state.found && <FoundDialog library={state.library} onNext={actions.nextLibrary} />}
     </div>
