@@ -32,6 +32,14 @@
   text-align: center;
 }
 
+.cafe-save-error {
+  padding: 8px 16px;
+  border-bottom: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+  color: var(--cafe-warn);
+  font-size: 14px;
+}
+
 /* ---- お店の絵 ---- */
 
 .cafe-scene {
@@ -297,6 +305,125 @@
 
 .cafe-tag--rare {
   background: var(--cafe-tag-rare);
+}
+
+.cafe-dish-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.cafe-rank {
+  padding: 0 8px;
+  background: var(--cafe-tag);
+}
+
+.cafe-price {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ---- なべと冷蔵庫 ---- */
+
+.cafe-pot {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cafe-slot {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 56px;
+  padding: 0;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+}
+
+.cafe-slot--empty {
+  border-style: dashed;
+  border-color: var(--ink-soft);
+  background: transparent;
+}
+
+.cafe-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 20px;
+}
+
+.cafe-heading h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.cafe-heading span {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.cafe-fridge {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cafe-fridge__item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+  min-height: 72px;
+  padding: 8px 2px 4px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cafe-fridge__item:active:not(:disabled) {
+  background: var(--cafe-tag);
+}
+
+.cafe-fridge__item:disabled {
+  opacity: 0.5;
+}
+
+.cafe-fridge__count {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  padding: 0 4px;
+  background: var(--ink);
+  color: var(--cafe-surface);
+  line-height: 1.5;
+}
+
+.cafe-note {
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.cafe-reason {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--cafe-warn);
 }
 
 /* ---- ボタン ---- */

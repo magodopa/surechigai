@@ -3,9 +3,11 @@ import { useEffect, useState } from "react";
 import { api, type Delivery } from "../../api";
 import type { GameProps } from "../registry";
 import { DeliveriesScreen } from "./DeliveriesScreen";
+import { KitchenScreen } from "./KitchenScreen";
 import { pantry } from "./kitchen";
-import { parseState, type GameState } from "./state";
+import { parseState, serializeState, type GameState } from "./state";
 
+type Screen = "deliveries" | "kitchen";
 type Loaded = { deliveries: Delivery[]; state: GameState };
 
 /** Tauri のコマンドは文字列で、parseState は Error で失敗を伝えてくる */
@@ -42,9 +44,43 @@ export function CafeGame({ onExit }: GameProps) {
       </div>
     );
   }
+  return <Cafe deliveries={loaded.deliveries} initialState={loaded.state} />;
+}
+
+function Cafe({ deliveries, initialState }: { deliveries: Delivery[]; initialState: GameState }) {
+  const [state, setState] = useState(initialState);
+  const [screen, setScreen] = useState<Screen>(() =>
+    pantry(initialState, deliveries).length > 0 ? "deliveries" : "kitchen",
+  );
+  const [saveError, setSaveError] = useState("");
+
+  // 保存に失敗しても遊んだ分は画面に残し、次に保存できたときにまとめて書き込まれる
+  const update = (next: GameState) => {
+    setState(next);
+    api.saveGame(serializeState(next)).then(
+      () => setSaveError(""),
+      (e) => setSaveError(messageOf(e)),
+    );
+  };
+
   return (
     <div className="cafe">
-      <DeliveriesScreen money={loaded.state.money} items={pantry(loaded.state, loaded.deliveries)} />
+      {saveError && (
+        <p className="cafe-save-error" role="alert">
+          {saveError}
+        </p>
+      )}
+      {screen === "deliveries" && (
+        <DeliveriesScreen money={state.money} items={pantry(state, deliveries)} onKitchen={() => setScreen("kitchen")} />
+      )}
+      {screen === "kitchen" && (
+        <KitchenScreen
+          state={state}
+          deliveries={deliveries}
+          onChange={update}
+          onDeliveries={() => setScreen("deliveries")}
+        />
+      )}
     </div>
   );
 }
