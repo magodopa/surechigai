@@ -1,0 +1,188 @@
+//! Tauri に依存しない部分。core の Engine を開き、画面向けの形に変換する
+
+use std::fs;
+use std::io::ErrorKind;
+use std::path::Path;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use serde::Serialize;
+use surechigai_core::engine::{Engine, EngineError, generate_secret_key};
+
+const KEY_FILE: &str = "secret.key";
+const DB_FILE: &str = "surechigai.db";
+
+/// 開発ビルドで履歴が空のときに入れる見本(名前、ひとこと)
+const SAMPLES: [(&str, &str); 3] = [
+    ("さくら", "こんにちは!"),
+    ("はると", "散歩中です"),
+    ("みお", ""),
+];
+
+#[derive(Serialize)]
+pub struct Profile {
+    pub name: String,
+    pub message: String,
+}
+
+#[derive(Serialize)]
+pub struct HistoryItem {
+    /// 相手の公開鍵(16進)
+    pub id: String,
+    pub name: String,
+    pub message: String,
+    pub last_seen_secs: u64,
+    pub count: u64,
+}
+
+/// データフォルダの署名鍵と DB で Engine を開く。失敗は画面に出す日本語の文にする
+pub fn open_engine(data_dir: &Path) -> Result<Engine, String> {
+    fs::create_dir_all(data_dir).map_err(|e| format!("データフォルダを作れませんでした: {e}"))?;
+    let key = load_or_create_key(&data_dir.join(KEY_FILE))?;
+    let db_path = data_dir.join(DB_FILE).to_string_lossy().into_owned();
+    let engine = Engine::new(key, Some(db_path)).map_err(|e| match e {
+        EngineError::InvalidKey => format!("署名鍵({KEY_FILE})が32バイトではありません"),
+        e => format!("保存先を開けませんでした: {e}"),
+    })?;
+    if cfg!(debug_assertions) {
+        add_samples_if_empty(&engine, now_secs())
+            .map_err(|e| format!("見本を作れませんでした: {e}"))?;
+    }
+    Ok(engine)
+}
+
+/// ponytail: 鍵は暗号化しない平文のファイル。パソコン(開発用)でだけ使い、
+/// スマホでは各 OS の安全な保管場所(Keychain / Keystore)を使う予定
+fn load_or_create_key(path: &Path) -> Result<Vec<u8>, String> {
+    match fs::read(path) {
+        Ok(key) => Ok(key),
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            let key = generate_secret_key();
+            fs::write(path, &key).map_err(|e| format!("署名鍵を保存できませんでした: {e}"))?;
+            Ok(key)
+        }
+        Err(e) => Err(format!("署名鍵を読めませんでした: {e}")),
+    }
+}
+
+/// 別の Engine のカードを受信させて作るので、core に見本用の関数は要らない
+fn add_samples_if_empty(engine: &Engine, now: u64) -> Result<(), EngineError> {
+    if !engine.history()?.is_empty() {
+        return Ok(());
+    }
+    for (i, (name, message)) in (1u64..).zip(SAMPLES) {
+        let sender = Engine::new(generate_secret_key(), None)?;
+        sender.set_profile(name.into(), message.into(), vec![])?;
+        for chunk in sender.outgoing_chunks(100)? {
+            engine.receive_chunk(format!("sample-{i}"), chunk, now.saturating_sub(i * 900))?;
+        }
+    }
+    Ok(())
+}
+
+fn now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+pub fn profile(engine: &Engine) -> Result<Profile, String> {
+    let card = engine.profile().map_err(storage_error)?;
+    Ok(card.map_or(
+        Profile {
+            name: String::new(),
+            message: String::new(),
+        },
+        |c| Profile {
+            name: c.name,
+            message: c.message,
+        },
+    ))
+}
+
+/// アイコンは画面から編集しないので、保存済みのものを引き継ぐ
+pub fn save_profile(engine: &Engine, name: String, message: String) -> Result<(), String> {
+    let icon = engine
+        .profile()
+        .map_err(storage_error)?
+        .map_or_else(Vec::new, |c| c.icon);
+    engine
+        .set_profile(name, message, icon)
+        .map_err(|e| match e {
+            EngineError::NameTooLong => "名前は40文字までです".into(),
+            EngineError::MessageTooLong => "ひとことは140文字までです".into(),
+            e => format!("保存できませんでした: {e}"),
+        })
+}
+
+pub fn history(engine: &Engine) -> Result<Vec<HistoryItem>, String> {
+    let entries = engine.history().map_err(storage_error)?;
+    Ok(entries
+        .into_iter()
+        .map(|e| HistoryItem {
+            id: e.public_key.iter().map(|b| format!("{b:02x}")).collect(),
+            name: e.name,
+            message: e.message,
+            last_seen_secs: e.last_seen_secs,
+            count: e.count,
+        })
+        .collect())
+}
+
+fn storage_error(e: EngineError) -> String {
+    format!("読み込めませんでした: {e}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn memory_engine() -> Engine {
+        Engine::new(generate_secret_key(), None).unwrap()
+    }
+
+    #[test]
+    fn key_file_is_created_once_and_reused() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(KEY_FILE);
+        let first = load_or_create_key(&path).unwrap();
+        assert_eq!(first.len(), 32);
+        assert_eq!(load_or_create_key(&path).unwrap(), first);
+    }
+
+    #[test]
+    fn wrong_size_key_is_reported_and_left_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(KEY_FILE), [1, 2, 3]).unwrap();
+        let err = open_engine(dir.path()).err().unwrap();
+        assert!(err.contains("32バイト"));
+        assert_eq!(fs::read(dir.path().join(KEY_FILE)).unwrap(), [1, 2, 3]);
+    }
+
+    #[test]
+    fn samples_are_added_only_to_empty_history() {
+        let e = memory_engine();
+        add_samples_if_empty(&e, 100_000).unwrap();
+        add_samples_if_empty(&e, 100_000).unwrap();
+        let items = history(&e).unwrap();
+        let names: Vec<_> = items.iter().map(|i| i.name.as_str()).collect();
+        assert_eq!(names, ["さくら", "はると", "みお"]);
+        assert_eq!(items[0].id.len(), 64);
+    }
+
+    #[test]
+    fn profile_round_trip_and_error_messages() {
+        let e = memory_engine();
+        assert_eq!(profile(&e).unwrap().name, "");
+        save_profile(&e, "あ".into(), "よろしく".into()).unwrap();
+        assert_eq!(profile(&e).unwrap().message, "よろしく");
+        assert_eq!(
+            save_profile(&e, "あ".repeat(41), String::new()),
+            Err("名前は40文字までです".into())
+        );
+        assert_eq!(
+            save_profile(&e, String::new(), "い".repeat(141)),
+            Err("ひとことは140文字までです".into())
+        );
+        assert_eq!(profile(&e).unwrap().name, "あ");
+    }
+}
