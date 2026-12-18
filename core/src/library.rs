@@ -5,3 +5,7 @@
 pub mod game;
 pub mod play;
 pub mod rules;
+pub mod shop;
+
+#[cfg(test)]
+mod pace_tests;
