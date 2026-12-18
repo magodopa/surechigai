@@ -1,136 +1,69 @@
-import { useEffect, useState } from "react";
-import "./App.css";
-import {
-  getHistory,
-  getProfile,
-  getStartupError,
-  getStatus,
-  regenerateKey,
-  saveProfile,
-  setEnabled,
-  type HistoryItem,
-  type StartupError,
-  type Status,
-} from "./core";
-
-const formatTime = (secs: number) =>
-  new Date(secs * 1000).toLocaleTimeString("ja-JP", {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+import "@fontsource/dotgothic16";
+import { useEffect, useRef, useState } from "react";
+import type { HistoryItem } from "./api";
+import { NavBar, type Tab } from "./components/NavBar";
+import { PersonSheet } from "./components/PersonSheet";
+import { GateScreen } from "./screens/GateScreen";
+import { MeScreen } from "./screens/MeScreen";
+import { PeopleScreen } from "./screens/PeopleScreen";
+import { PlayScreen } from "./screens/PlayScreen";
+import { PlazaScreen } from "./screens/PlazaScreen";
+import { StartupErrorScreen } from "./screens/StartupErrorScreen";
+import "./styles.css";
+import { useSurechigai } from "./useSurechigai";
 
 export default function App() {
-  const [startupError, setStartupError] = useState<StartupError | null>(null);
-  const [confirmingReset, setConfirmingReset] = useState(false);
-  const [resetError, setResetError] = useState("");
-  const [name, setName] = useState("");
-  const [message, setMessage] = useState("");
-  const [saveError, setSaveError] = useState("");
-  const [history, setHistory] = useState<HistoryItem[]>([]);
-  // 保存済みのプロフィールを読み終えるまで入力させない(読み込みが入力を上書きしないように)
-  const [loaded, setLoaded] = useState(false);
-  const [status, setStatus] = useState<Status | null>(null);
-  const [toggleError, setToggleError] = useState("");
+  const { startupError, profile, history, arrivals, status, saveProfile, setEnabled, regenerateKey, welcomeAll } = useSurechigai();
+  const [tab, setTab] = useState<Tab>("plaza");
+  const [gateOpen, setGateOpen] = useState(false);
+  const [selected, setSelected] = useState<HistoryItem>();
+  const loaded = profile !== undefined && history !== undefined;
 
+  // 開いたときに、まだ出迎えていない人がいれば、まずゲートで出迎える
+  const checkedOnOpen = useRef(false);
   useEffect(() => {
-    getStartupError().then(setStartupError);
-    getProfile()
-      .then((p) => {
-        setName(p.name);
-        setMessage(p.message);
-        setLoaded(true);
-      }, () => {}); // 起動時のエラーは上部に出すので、ここでは無視する
-    getHistory().then(setHistory, () => {});
-    getStatus().then(setStatus, () => {});
-  }, []);
+    if (!loaded || checkedOnOpen.current) return;
+    checkedOnOpen.current = true;
+    if (arrivals.length > 0) setGateOpen(true);
+  }, [loaded, arrivals.length]);
 
-  const toggle = (on: boolean) =>
-    setEnabled(on).then(
-      (s) => {
-        setStatus(s);
-        setToggleError("");
-      },
-      (e) => setToggleError(String(e)),
-    );
+  // 起動時に core を開けなかったときは、理由を出す(鍵が読めないだけなら作り直せる)
+  if (startupError) return <StartupErrorScreen error={startupError} onRegenerateKey={regenerateKey} />;
 
-  // 入力欄から離れたときに保存する
-  const save = () =>
-    saveProfile(name, message).then(
-      () => setSaveError(""),
-      (e) => setSaveError(String(e)),
-    );
+  if (!loaded) return <div className="app app--message">よみこみ中…</div>;
 
-  // 作り直したあとは全部読み込み直す
-  const resetKey = () =>
-    regenerateKey().then(
-      () => location.reload(),
-      (e) => setResetError(String(e)),
+  if (gateOpen && arrivals.length > 0) {
+    return (
+      <div className="app">
+        <GateScreen
+          arrivals={arrivals}
+          onDone={() => {
+            welcomeAll();
+            setGateOpen(false);
+            setTab("plaza");
+          }}
+        />
+      </div>
     );
+  }
 
   return (
-    <main>
-      <h1>すれ違い</h1>
-      {startupError && <p className="error">{startupError.message}</p>}
-      {startupError?.key_unreadable &&
-        (confirmingReset ? (
-          <>
-            <p className="error">
-              鍵を作り直すと、これまですれ違った相手からは別の人として扱われます。プロフィールと履歴は残ります。
-            </p>
-            <div className="row">
-              <button onClick={resetKey}>作り直す</button>
-              <button onClick={() => setConfirmingReset(false)}>やめる</button>
-            </div>
-          </>
-        ) : (
-          <button onClick={() => setConfirmingReset(true)}>鍵を作り直す</button>
-        ))}
-      {resetError && <p className="error">{resetError}</p>}
-
-      <h2>プロフィール</h2>
-      <input
-        placeholder="名前"
-        disabled={!loaded}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onBlur={save}
-      />
-      <input
-        placeholder="ひとこと"
-        disabled={!loaded}
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        onBlur={save}
-      />
-      {saveError && <p className="error">{saveError}</p>}
-      <label className="row">
-        すれ違い通信
-        <input
-          type="checkbox"
-          // 名前が空でもOFFにはできるようにする(ONのまま閉じ込められないように)
-          disabled={!loaded || !status || (!status.enabled && name.trim() === "")}
-          checked={status?.enabled ?? false}
-          onChange={(e) => toggle(e.target.checked)}
-        />
-      </label>
-      {status?.reason && <p className="sub">{status.reason}</p>}
-      {toggleError && <p className="error">{toggleError}</p>}
-
-      <h2>すれ違った人</h2>
-      {history.length === 0 && <p className="sub">まだ誰ともすれ違っていない</p>}
-      <ul>
-        {history.map((h) => (
-          <li key={h.id}>
-            <div className="row">
-              <strong>{h.name || "(名前なし)"}</strong>
-              <span className="sub">
-                {h.count}回 {formatTime(h.last_seen_secs)}
-              </span>
-            </div>
-            {h.message && <div className="sub">{h.message}</div>}
-          </li>
-        ))}
-      </ul>
-    </main>
+    <div className="app">
+      <main className="app__main">
+        {tab === "plaza" && (
+          <PlazaScreen
+            encounters={history}
+            arrivalCount={arrivals.length}
+            onOpenGate={() => setGateOpen(true)}
+            onSelect={setSelected}
+          />
+        )}
+        {tab === "people" && <PeopleScreen encounters={history} onSelect={setSelected} />}
+        {tab === "play" && <PlayScreen />}
+        {tab === "me" && <MeScreen profile={profile} status={status} onSave={saveProfile} onToggle={setEnabled} />}
+      </main>
+      <NavBar current={tab} onChange={setTab} />
+      <PersonSheet person={selected} onClose={() => setSelected(undefined)} />
+    </div>
   );
 }

@@ -1,0 +1,70 @@
+/* ---- あそぶ ---- */
+
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.game-tile {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 20px 8px 14px;
+  border: var(--px) solid var(--ink);
+  color: var(--ink);
+  box-shadow: 0 var(--px) 0 var(--ink);
+}
+
+.game-tile:active {
+  transform: translateY(var(--px));
+  box-shadow: none;
+}
+
+.screen--game {
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+}
+
+.game-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) 12px 12px;
+  background: var(--yellow);
+  border-bottom: var(--px) solid var(--ink);
+}
+
+.game-bar h1 {
+  font-size: 20px;
+  font-weight: 400;
+}
+
+.game-stage {
+  flex: 1;
+  min-height: 0;
+}
+
+.sample-game {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  height: 100%;
+  padding: 24px;
+  color: var(--white);
+  text-align: center;
+}
+
+.sample-game__title {
+  font-size: 24px;
+}
+
+.sample-game .px-button {
+  color: var(--ink);
+}
