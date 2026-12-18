@@ -114,9 +114,12 @@ mod tests {
         };
         let k = key();
         for (c, expected) in [
-            (with(40, 140), Ok(())),
-            (with(41, 0), Err(CardError::NameTooLong)),
-            (with(0, 141), Err(CardError::MessageTooLong)),
+            (with(MAX_NAME_CHARS, MAX_MESSAGE_CHARS), Ok(())),
+            (with(MAX_NAME_CHARS + 1, 0), Err(CardError::NameTooLong)),
+            (
+                with(0, MAX_MESSAGE_CHARS + 1),
+                Err(CardError::MessageTooLong),
+            ),
         ] {
             assert_eq!(validate(&c), expected);
             assert_eq!(decode(&encode(&c, &k)).map(|_| ()), expected);
