@@ -5,7 +5,7 @@ mod backend;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use backend::{HistoryItem, Profile, StartupError, Status};
+use backend::{DeliveryItem, HistoryItem, Profile, StartupError, Status};
 use surechigai_core::engine::Engine;
 use tauri::{AppHandle, Manager, State};
 
@@ -98,6 +98,21 @@ fn set_enabled(state: State<AppState>, on: bool) -> Result<Status, String> {
     })
 }
 
+#[tauri::command]
+fn get_deliveries(state: State<AppState>) -> Result<Vec<DeliveryItem>, String> {
+    state.with_engine(backend::deliveries)
+}
+
+#[tauri::command]
+fn load_game(state: State<AppState>) -> Result<Option<String>, String> {
+    state.with_engine(backend::load_game)
+}
+
+#[tauri::command]
+fn save_game(state: State<AppState>, json: String) -> Result<(), String> {
+    state.with_engine(|engine| backend::save_game(engine, json))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -113,7 +128,10 @@ pub fn run() {
             save_profile,
             get_history,
             get_status,
-            set_enabled
+            set_enabled,
+            get_deliveries,
+            load_game,
+            save_game
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
