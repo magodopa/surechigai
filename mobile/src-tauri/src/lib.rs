@@ -1,9 +1,9 @@
 // スマホでは鍵をファイルに置かないので、Engine を開く関数は使われない
 #[cfg_attr(mobile, allow(dead_code))]
 mod backend;
+mod platform;
 
-use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use backend::{DeliveryItem, HistoryItem, Profile, StartupError, Status};
 use surechigai_core::engine::Engine;
@@ -13,30 +13,8 @@ use surechigai_core::library::rules::{Facility, Tool};
 use surechigai_core::library::view::{LibraryOpened, LibraryState, LibraryTapped, LibraryUpdate};
 use tauri::{AppHandle, Manager, State};
 
-/// 署名鍵をファイルに置くのはパソコンだけ(開発用)。スマホでは各 OS の安全な保管場所を使う(#7、#8)
-#[cfg(desktop)]
-fn data_dir(app: &AppHandle) -> Result<PathBuf, StartupError> {
-    let dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|e| StartupError::new(format!("データフォルダを取得できませんでした: {e}")))?;
-    // 開発ビルドの見本の履歴が本番の保存先に残らないよう、フォルダを分ける
-    Ok(if cfg!(debug_assertions) {
-        dir.join("dev")
-    } else {
-        dir
-    })
-}
-
-#[cfg(mobile)]
-fn data_dir(_app: &AppHandle) -> Result<PathBuf, StartupError> {
-    Err(StartupError::new(
-        "この端末ではまだ使えません(署名鍵の保管場所を準備中です)".into(),
-    ))
-}
-
 /// 起動時に Engine を開けなかったときは、その理由を持つ。鍵を作り直すと入れ替わる
-struct AppState(Mutex<Result<Engine, StartupError>>);
+struct AppState(Mutex<Result<Arc<Engine>, StartupError>>);
 
 impl AppState {
     fn with_engine<T>(&self, f: impl FnOnce(&Engine) -> Result<T, String>) -> Result<T, String> {
@@ -60,9 +38,7 @@ fn regenerate_key(app: AppHandle, state: State<AppState>) -> Result<(), String> 
     if !matches!(&*current, Err(e) if e.key_unreadable) {
         return Err("署名鍵は読めているので、作り直しません".into());
     }
-    let engine =
-        backend::regenerate_key(&data_dir(&app).map_err(|e| e.message)?).map_err(|e| e.message)?;
-    *current = Ok(engine);
+    *current = Ok(platform::regenerate_key(&app).map_err(|e| e.message)?);
     Ok(())
 }
 
@@ -213,10 +189,12 @@ surechigai_core::uniffi_reexport_scaffolding!();
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(platform::plugin());
+    builder
         .setup(|app| {
-            let engine = data_dir(app.handle()).and_then(|dir| backend::open_engine(&dir));
-            app.manage(AppState(Mutex::new(engine)));
+            app.manage(AppState(Mutex::new(platform::open_engine(app.handle()))));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

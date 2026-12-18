@@ -1,3 +1,7 @@
 include ':app'
 
+// Tauri に依存しない BLE と鍵の保管の層(リポジトリの ble/android)
+include(':surechigai-ble')
+project(':surechigai-ble').projectDir = file('../../../../ble/android')
+
 apply from: 'tauri.settings.gradle'

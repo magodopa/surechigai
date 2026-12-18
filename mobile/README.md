@@ -26,4 +26,4 @@ bun tauri android dev                                    # エミュレーター
 bun tauri android build --debug --apk --target aarch64   # 実機用の APK を作る
 ```
 
-エミュレーター用の APK は `--target x86_64` で作る。署名鍵の保管場所はまだないので、起動すると「この端末ではまだ使えません」と表示される。
+エミュレーター用の APK は `--target x86_64` で作る。署名鍵は Android Keystore の鍵で暗号化し、バックアップに入らない場所に保存する(`ble/android`)。
