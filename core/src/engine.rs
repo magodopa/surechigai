@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use ed25519_dalek::SigningKey;
 
-use crate::card::{self, Card};
+use crate::card::{self, Card, CardError};
 use crate::chunk::{self, Reassembler};
 
 /// 同じ相手を「新しいすれ違い」として扱い直すまでの秒数
@@ -19,6 +19,12 @@ pub enum EngineError {
     InvalidChunk,
     #[error("invalid card")]
     InvalidCard,
+    #[error("name is too long")]
+    NameTooLong,
+    #[error("message is too long")]
+    MessageTooLong,
+    #[error("card is too large")]
+    CardTooLarge,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -75,12 +81,29 @@ impl Engine {
             .to_vec()
     }
 
-    pub fn set_profile(&self, name: String, message: String, icon: Vec<u8>) {
-        self.state.lock().unwrap().profile = Some(Card {
+    /// 上限を超えるか、署名して符号化した後の大きさが上限を超えるカードは保存せず、前のプロフィールを残す
+    pub fn set_profile(
+        &self,
+        name: String,
+        message: String,
+        icon: Vec<u8>,
+    ) -> Result<(), EngineError> {
+        let card = Card {
             name,
             message,
             icon,
-        });
+        };
+        card::validate(&card).map_err(|e| match e {
+            CardError::NameTooLong => EngineError::NameTooLong,
+            CardError::MessageTooLong => EngineError::MessageTooLong,
+            _ => EngineError::InvalidCard,
+        })?;
+        let mut s = self.state.lock().unwrap();
+        if card::encode(&card, &s.key).len() > chunk::MAX_DATA_LEN {
+            return Err(EngineError::CardTooLarge);
+        }
+        s.profile = Some(card);
+        Ok(())
     }
 
     /// 自分のカードを MTU 以内の断片にして返す
@@ -91,7 +114,7 @@ impl Engine {
         }
         let s = self.state.lock().unwrap();
         let profile = s.profile.as_ref().ok_or(EngineError::NoProfile)?;
-        Ok(chunk::split(&card::encode(profile, &s.key), mtu))
+        chunk::split(&card::encode(profile, &s.key), mtu).map_err(|_| EngineError::CardTooLarge)
     }
 
     /// 相手(peer: 端末の識別子)から届いた断片を渡す。カードがそろい署名が通れば Some
@@ -130,11 +153,27 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::card::{MAX_MESSAGE_CHARS, MAX_NAME_CHARS};
 
     fn engine(name: &str) -> Engine {
         let e = Engine::new(generate_secret_key()).unwrap();
-        e.set_profile(name.into(), "よろしく".into(), vec![7; 500]);
+        e.set_profile(name.into(), "よろしく".into(), vec![7; 500])
+            .unwrap();
         e
+    }
+
+    /// カードを符号化した長さがちょうど MAX_DATA_LEN になるアイコンの大きさ
+    fn icon_len_for_max_card(key: &SigningKey) -> usize {
+        let card_with = |icon_len| Card {
+            name: "あ".into(),
+            message: "よろしく".into(),
+            icon: vec![0; icon_len],
+        };
+        // アイコンが1バイト増えると符号化後も1バイト増える(256B〜64KBの範囲)
+        let probe = 16_000;
+        let len = card::encode(&card_with(probe), key).len();
+        assert_eq!(card::encode(&card_with(probe + 1), key).len(), len + 1);
+        probe + chunk::MAX_DATA_LEN - len
     }
 
     /// a の全断片を b に流し、完成した結果を返す
@@ -199,6 +238,87 @@ mod tests {
         assert!(matches!(
             e.receive_chunk("x".into(), vec![0], 0),
             Err(EngineError::InvalidChunk)
+        ));
+    }
+
+    #[test]
+    fn profile_size_limit_is_inclusive_and_keeps_previous() {
+        let e = engine("あ");
+        let max = icon_len_for_max_card(&e.state.lock().unwrap().key);
+        e.set_profile("あ".into(), "よろしく".into(), vec![0; max])
+            .unwrap();
+        assert!(matches!(
+            e.set_profile("あ".into(), "よろしく".into(), vec![9; max + 1]),
+            Err(EngineError::CardTooLarge)
+        ));
+        let s = e.state.lock().unwrap();
+        assert_eq!(s.profile.as_ref().unwrap().icon.len(), max);
+    }
+
+    #[test]
+    fn profile_text_limits_count_chars() {
+        let e = engine("あ");
+        let set = |name: usize, message: usize| {
+            e.set_profile("あ".repeat(name), "い".repeat(message), vec![])
+        };
+        set(MAX_NAME_CHARS, MAX_MESSAGE_CHARS).unwrap();
+        assert!(matches!(
+            set(MAX_NAME_CHARS + 1, 0),
+            Err(EngineError::NameTooLong)
+        ));
+        assert!(matches!(
+            set(0, MAX_MESSAGE_CHARS + 1),
+            Err(EngineError::MessageTooLong)
+        ));
+        let s = e.state.lock().unwrap();
+        let kept = s.profile.as_ref().unwrap();
+        assert_eq!(
+            (kept.name.chars().count(), kept.message.chars().count()),
+            (MAX_NAME_CHARS, MAX_MESSAGE_CHARS)
+        );
+    }
+
+    #[test]
+    fn received_text_over_limit_is_invalid_card() {
+        let b = engine("い");
+        let key = SigningKey::from_bytes(&[5; 32]);
+        for (name, message) in [(MAX_NAME_CHARS + 1, 0), (0, MAX_MESSAGE_CHARS + 1)] {
+            let card = Card {
+                name: "あ".repeat(name),
+                message: "い".repeat(message),
+                icon: vec![],
+            };
+            let chunks = chunk::split(&card::encode(&card, &key), 100).unwrap();
+            let results: Vec<_> = chunks
+                .into_iter()
+                .map(|c| b.receive_chunk("p".into(), c, 0))
+                .collect();
+            assert!(matches!(
+                results.last(),
+                Some(Err(EngineError::InvalidCard))
+            ));
+        }
+        assert!(b.state.lock().unwrap().last_seen.is_empty());
+    }
+
+    #[test]
+    fn too_many_chunks_is_invalid_chunk() {
+        let b = engine("い");
+        let [hi, lo] = (chunk::MAX_CHUNKS as u16 + 1).to_be_bytes();
+        assert!(matches!(
+            b.receive_chunk("p".into(), vec![0, 0, hi, lo, 0], 0),
+            Err(EngineError::InvalidChunk)
+        ));
+    }
+
+    #[test]
+    fn outgoing_rejects_card_needing_too_many_chunks() {
+        let a = engine("あ");
+        a.set_profile("あ".into(), "".into(), vec![0; chunk::MAX_CHUNKS])
+            .unwrap();
+        assert!(matches!(
+            a.outgoing_chunks(chunk::HEADER_LEN as u32 + 1),
+            Err(EngineError::CardTooLarge)
         ));
     }
 }
