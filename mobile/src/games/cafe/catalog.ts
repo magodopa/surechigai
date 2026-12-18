@@ -14,7 +14,7 @@ export type Recipe = {
 /** セットの枠。決まったレシピの料理か、決まった種類の料理ならどれでも入る */
 export type SetSlot = { recipeId: string } | { category: Category };
 
-export type SetRule = { name: string; multiplier: number; slots: SetSlot[] };
+export type SetRule = { name: string; multiplier: number; slots: [SetSlot, SetSlot] };
 
 export const INGREDIENTS: Record<string, { name: string; rarity: 1 | 2 | 3 }> = {
   coffee_bean: { name: "コーヒー豆", rarity: 1 },
@@ -42,6 +42,12 @@ export const RECIPES: Recipe[] = [
   { id: "cafe_latte", name: "カフェラテ", ingredients: ["coffee_bean", "milk"], category: "drink", tier: 1, basePrice: 120 },
   { id: "toast", name: "バタートースト", ingredients: ["bread", "butter"], category: "food", tier: 1, basePrice: 100 },
   { id: "milk_tea", name: "ミルクティー", ingredients: ["tea_leaf", "milk"], category: "drink", tier: 1, basePrice: 120 },
+  { id: "sweet_coffee", name: "あまいコーヒー", ingredients: ["coffee_bean", "sugar"], category: "drink", tier: 1, basePrice: 90 },
+  { id: "hot_milk", name: "ホットミルク", ingredients: ["milk", "sugar"], category: "drink", tier: 1, basePrice: 90 },
+  { id: "sweet_tea", name: "あまい紅茶", ingredients: ["tea_leaf", "sugar"], category: "drink", tier: 1, basePrice: 100 },
+  { id: "egg_sandwich", name: "たまごサンド", ingredients: ["bread", "egg"], category: "food", tier: 1, basePrice: 110 },
+  { id: "strawberry_sandwich", name: "いちごサンド", ingredients: ["bread", "strawberry"], category: "food", tier: 1, basePrice: 110 },
+  { id: "coffee_toast", name: "コーヒートースト", ingredients: ["bread", "coffee_bean"], category: "food", tier: 1, basePrice: 90 },
   { id: "honey_latte", name: "はちみつカフェラテ", ingredients: ["coffee_bean", "milk", "honey"], category: "drink", tier: 2, basePrice: 180 },
   { id: "honey_toast", name: "はちみつトースト", ingredients: ["bread", "butter", "honey"], category: "food", tier: 2, basePrice: 200 },
   { id: "strawberry_milk", name: "いちごミルク", ingredients: ["strawberry", "milk", "sugar"], category: "drink", tier: 1, basePrice: 160 },

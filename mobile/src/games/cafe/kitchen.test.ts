@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cook, pantry } from "./kitchen";
+import { cook, pantry, qualityOf } from "./kitchen";
 import type { Delivery } from "../../api";
 import { initialState, type GameState } from "./state";
 
@@ -21,8 +21,8 @@ const deliveries = [
   delivery(7, "sugar"),
 ];
 
-const cookOk = (state: GameState, ids: number[]) => {
-  const result = cook(state, deliveries, ids);
+const cookOk = (state: GameState, ids: number[], random?: () => number) => {
+  const result = cook(state, deliveries, ids, random);
   if (!result.ok) throw new Error(result.reason);
   return result;
 };
@@ -57,22 +57,26 @@ describe("cook", () => {
     expect(before).toEqual(initialState());
   });
 
-  test("知っているレシピは、おいしそうな料理になる", () => {
+  // カフェラテは普通の材料だけなので、とびきり15%、おいしそう55%、普通30%
+  test.each([
+    [0.14, "とびきりの", 240],
+    [0.15, "おいしそうな", 180],
+    [0.69, "おいしそうな", 180],
+    [0.7, null, 120],
+  ])("知っているレシピの出来は、くじの値で決まる(%d)", (roll, prefix, price) => {
     const known = { ...initialState(), knownRecipes: ["cafe_latte"] };
-    const { dish, discovered } = cookOk(known, [2, 1]);
+    const { dish, discovered } = cookOk(known, [2, 1], () => roll);
 
     expect(discovered).toBe(false);
-    expect(dish.prefix).toBe("おいしそうな");
-    expect(dish.price).toBe(180);
+    expect(dish).toMatchObject({ prefix, price });
   });
 
-  test("知っているレシピで材料のレア度の合計が6以上なら、とびきりの料理になる", () => {
+  test("めずらしい材料を使うほど、とびきりの料理になりやすい", () => {
     const known = { ...initialState(), knownRecipes: ["honey_toast"] };
-    const { dish } = cookOk(known, [4, 5, 3]);
 
-    expect(dish.prefix).toBe("とびきりの");
-    expect(dish.price).toBe(400);
-    expect(dish.makers).toEqual(["あおい", "そら"]);
+    expect(cookOk(known, [4, 5, 3], () => 0.29).dish.prefix).toBe("とびきりの");
+    expect(cookOk(known, [4, 5, 3], () => 0.31).dish.prefix).toBe("おいしそうな");
+    expect(cookOk(known, [4, 5, 3], () => 0.86).dish.prefix).toBe(null);
   });
 
   test("どのレシピにも合わなければ、材料を使ってふしぎな料理になる", () => {
@@ -101,5 +105,16 @@ describe("cook", () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).not.toBe("");
+  });
+});
+
+describe("qualityOf", () => {
+  test("料理の出来を、ふしぎ・普通・おいしそう・とびきりに分ける", () => {
+    const known = { ...initialState(), knownRecipes: ["cafe_latte"] };
+
+    expect(qualityOf(cookOk(known, [3, 4]).dish)).toBe("mystery");
+    expect(qualityOf(cookOk(known, [1, 2], () => 0.99).dish)).toBe("plain");
+    expect(qualityOf(cookOk(known, [1, 2], () => 0.5).dish)).toBe("nice");
+    expect(qualityOf(cookOk(known, [1, 2], () => 0).dish)).toBe("best");
   });
 });
