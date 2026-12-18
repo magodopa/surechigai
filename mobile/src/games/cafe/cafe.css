@@ -24,6 +24,14 @@
   background: var(--cafe-paper);
 }
 
+.cafe--message {
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+}
+
 /* ---- お店の絵 ---- */
 
 .cafe-scene {
@@ -187,6 +195,85 @@
   }
 }
 
+/* ---- 下の紙 ---- */
+
+.cafe-panel {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  padding: 20px 16px calc(24px + env(safe-area-inset-bottom));
+  border-top: var(--px) solid var(--ink);
+  background:
+    radial-gradient(var(--cafe-paper-dot) 2px, transparent 2px) 0 0 / 16px 16px,
+    var(--cafe-paper);
+}
+
+.cafe-title {
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.cafe-sub {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.cafe-sub--prefix {
+  margin-top: 0;
+}
+
+.cafe-soft {
+  color: var(--ink-soft);
+}
+
+.cafe-empty {
+  margin-top: 16px;
+  padding: 16px;
+  border: var(--px) dashed var(--ink-soft);
+  background: var(--cafe-surface);
+  font-size: 14px;
+}
+
+.cafe-list {
+  margin: 16px 0 0;
+  padding: 0 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+  list-style: none;
+}
+
+.cafe-person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+
+.cafe-person + .cafe-person {
+  border-top: var(--px) solid var(--cafe-line);
+}
+
+.cafe-person__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cafe-person__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cafe-stars {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
 .cafe-tags {
   display: flex;
   flex-wrap: wrap;
@@ -210,4 +297,28 @@
 
 .cafe-tag--rare {
   background: var(--cafe-tag-rare);
+}
+
+/* ---- ボタン ---- */
+
+.cafe-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 20px;
+}
+
+.cafe-actions--pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.cafe .px-button {
+  min-height: 52px;
+  padding: 12px 8px;
+  background: var(--cafe-surface);
+}
+
+.cafe .cafe-button--primary {
+  background: var(--yellow);
+  font-size: 18px;
 }
