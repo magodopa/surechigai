@@ -1,4 +1,4 @@
-import { INK } from "../../pixel/avatarSprite";
+import { INK } from "../../pixel/Sprite";
 import type { Category } from "./catalog";
 import { CLOUD } from "../../pixel/scene";
 import type { Bitmap, Palette } from "../../pixel/Sprite";

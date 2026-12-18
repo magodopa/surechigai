@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Delivery } from "../../api";
-import { avatarFor } from "../../pixel/avatarSprite";
+import { Avatar } from "../../pixel/Avatar";
 import { Sprite } from "../../pixel/Sprite";
 import { CafeScene } from "./CafeScene";
 import { recentPeople } from "./groups";
@@ -56,7 +56,7 @@ export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: 
         <div className="cafe-window" />
         <div className="cafe-visitors">
           {customers.map(({ id }) => (
-            <Sprite key={id} {...avatarFor(id)} scale={3} />
+            <Avatar key={id} publicKey={id} scale={2} crop="bust" />
           ))}
         </div>
         <div className="cafe-served">
