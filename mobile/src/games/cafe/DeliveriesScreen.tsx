@@ -15,9 +15,10 @@ interface Props {
   money: number;
   /** まだ使っていない材料 */
   items: Delivery[];
+  onKitchen: () => void;
 }
 
-export function DeliveriesScreen({ money, items }: Props) {
+export function DeliveriesScreen({ money, items, onKitchen }: Props) {
   const people = groupByPerson(items);
   const visitors = people.slice(0, VISITORS_IN_SCENE);
   const label =
@@ -73,6 +74,12 @@ export function DeliveriesScreen({ money, items }: Props) {
             ))}
           </ul>
         )}
+
+        <div className="cafe-actions">
+          <button className="px-button cafe-button--primary" onClick={onKitchen}>
+            キッチンへ
+          </button>
+        </div>
       </div>
     </>
   );
