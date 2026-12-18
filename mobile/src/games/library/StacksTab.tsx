@@ -13,6 +13,8 @@ import { useTapQueue } from "./useTapQueue";
 interface Props {
   state: LibraryState;
   actions: LibraryActions;
+  /** 拾った本を選ぶ画面を開く */
+  onOpenPicked: () => void;
 }
 
 type Float = { id: number; book: number; lane: number; text: string; bg: string };
@@ -28,7 +30,7 @@ const CART = ["k.........", "k.........", "k.........", "k.........", "kkkkkkkkk
 const CART_PALETTE = { k: "var(--ink)" };
 
 /** 書庫。棚をタップして本を調べる */
-export function StacksTab({ state, actions }: Props) {
+export function StacksTab({ state, actions, onOpenPicked }: Props) {
   const [shelf, setShelf] = useState(() => newShelf(1, unitFor(state.per_tap)));
   const [flowing, setFlowing] = useState<Shelf>();
   const [floats, setFloats] = useState<Float[]>([]);
@@ -158,8 +160,9 @@ export function StacksTab({ state, actions }: Props) {
       <div className="library-stacks__floor">
         <button
           className="library-stacks__cart"
-          disabled
-          aria-label={shown ? `台車の拾った本 ${shown}冊` : "台車。拾った本はまだない"}
+          disabled={shown === 0}
+          onClick={onOpenPicked}
+          aria-label={shown ? `台車の拾った本 ${shown}冊。本棚に入れるか渡すかを選ぶ` : "台車。拾った本はまだない"}
         >
           {shown > 0 && <span className="library-stacks__cart-count">拾った本 {formatCount(shown)}</span>}
           <span
