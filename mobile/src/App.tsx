@@ -4,8 +4,11 @@ import {
   getHistory,
   getProfile,
   getStartupError,
+  getStatus,
   saveProfile,
+  setEnabled,
   type HistoryItem,
+  type Status,
 } from "./core";
 
 const formatTime = (secs: number) =>
@@ -22,6 +25,8 @@ export default function App() {
   const [history, setHistory] = useState<HistoryItem[]>([]);
   // 保存済みのプロフィールを読み終えるまで入力させない(読み込みが入力を上書きしないように)
   const [loaded, setLoaded] = useState(false);
+  const [status, setStatus] = useState<Status | null>(null);
+  const [toggleError, setToggleError] = useState("");
 
   useEffect(() => {
     getStartupError().then(setStartupError);
@@ -32,7 +37,17 @@ export default function App() {
         setLoaded(true);
       }, () => {}); // 起動時のエラーは上部に出すので、ここでは無視する
     getHistory().then(setHistory, () => {});
+    getStatus().then(setStatus, () => {});
   }, []);
+
+  const toggle = (on: boolean) =>
+    setEnabled(on).then(
+      (s) => {
+        setStatus(s);
+        setToggleError("");
+      },
+      (e) => setToggleError(String(e)),
+    );
 
   // 入力欄から離れたときに保存する
   const save = () =>
@@ -62,6 +77,18 @@ export default function App() {
         onBlur={save}
       />
       {saveError && <p className="error">{saveError}</p>}
+      <label className="row">
+        すれ違い通信
+        <input
+          type="checkbox"
+          // 名前が空でもOFFにはできるようにする(ONのまま閉じ込められないように)
+          disabled={!loaded || !status || (!status.enabled && name.trim() === "")}
+          checked={status?.enabled ?? false}
+          onChange={(e) => toggle(e.target.checked)}
+        />
+      </label>
+      {status?.reason && <p className="sub">{status.reason}</p>}
+      {toggleError && <p className="error">{toggleError}</p>}
 
       <h2>すれ違った人</h2>
       {history.length === 0 && <p className="sub">まだ誰ともすれ違っていない</p>}
