@@ -7,7 +7,17 @@ const PEOPLE: Pick<HistoryItem, "name" | "message">[] = [
   { name: "Alex", message: "Hello from Tokyo" },
   { name: "", message: "" },
   { name: "とても長い名前のひとがここにいますよ", message: "あ".repeat(140) },
+  { name: "みさき", message: "パンケーキ焼くのが得意" },
+  { name: "Ken", message: "Coffee is life" },
+  { name: "ゆうた", message: "散歩中です" },
+  { name: "さくら", message: "紅茶と本のある暮らし" },
+  { name: "Mina", message: "Looking for good bakeries" },
+  { name: "りく", message: "朝活しています" },
+  { name: "あおい", message: "はじめまして" },
+  { name: "Tom", message: "Just visiting" },
 ];
+
+const SEEDED_COUNT = 10;
 
 const now = () => Math.floor(Date.now() / 1000);
 const randomId = () =>
@@ -16,7 +26,7 @@ const randomId = () =>
 const ids = PEOPLE.map(randomId);
 let profile: Profile = { name: "", message: "" };
 const history = new Map<string, HistoryItem>(
-  PEOPLE.slice(0, 3).map((p, i) => [ids[i], { id: ids[i], ...p, last_seen_secs: now() - (i + 1) * 3600 * 7, count: i + 1 }]),
+  PEOPLE.slice(0, SEEDED_COUNT).map((p, i) => [ids[i], { id: ids[i], ...p, last_seen_secs: now() - (i + 1) * 3600 * 7, count: (i % 5) + 1 }]),
 );
 
 const DELIVERED: [person: number, ingredient: string][] = [
@@ -28,6 +38,14 @@ const DELIVERED: [person: number, ingredient: string][] = [
   [4, "honey"],
   [1, "egg"],
   [2, "tea_leaf"],
+  [5, "bread"],
+  [6, "egg"],
+  [7, "strawberry"],
+  [8, "bread"],
+  [9, "butter"],
+  [10, "honey"],
+  [11, "milk"],
+  [12, "coffee_bean"],
 ];
 const deliveries: Delivery[] = DELIVERED.map(([p, ingredient], i) => ({
   id: i + 1,
