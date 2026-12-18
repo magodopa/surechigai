@@ -1,0 +1,213 @@
+/* ---- 料理の演出 ---- */
+
+.cafe-cook,
+.cafe-reveal {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: calc(var(--cafe-scene-height) - var(--cafe-counter-top));
+}
+
+.cafe-cook__pot {
+  position: relative;
+  display: grid;
+  animation: cafe-pot-shake 400ms steps(1) 600ms infinite;
+}
+
+.cafe-cook__lid {
+  animation: cafe-lid-rattle 400ms steps(1) 600ms infinite;
+}
+
+.cafe-cook__drop {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+  animation: cafe-drop 400ms steps(6);
+}
+
+.cafe-cook__glow {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.cafe-cook--nice .cafe-cook__glow {
+  background: radial-gradient(circle at 50% 56%, #ffe89a 0 72px, #fff1c4 72px 104px, transparent 104px);
+  animation: cafe-glow 400ms steps(2) 1200ms infinite alternate;
+}
+
+.cafe-cook--best .cafe-cook__glow {
+  background: radial-gradient(circle at 50% 56%, #fff1c4 0 64px, #e9be55 64px 92px, #c99a3a 92px 112px, var(--ink) 112px);
+  animation: cafe-glow 300ms steps(2) 1200ms infinite alternate;
+}
+
+.cafe-reveal .cafe-dish {
+  position: relative;
+}
+
+.cafe-reveal__dish {
+  animation: cafe-dish-pop 240ms steps(4);
+}
+
+.cafe-reveal__rays {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 640px;
+  height: 640px;
+  margin: -320px 0 0 -320px;
+  opacity: 0;
+}
+
+.cafe-reveal--nice .cafe-reveal__rays {
+  background: radial-gradient(circle, #ffe89a 0 84px, #fff1c4 84px 112px, transparent 112px);
+  animation: cafe-flash 1200ms steps(6);
+}
+
+.cafe-reveal--best .cafe-reveal__rays {
+  background:
+    radial-gradient(circle, #fff1c4 0 80px, transparent 80px),
+    repeating-conic-gradient(#e9be55 0 15deg, #c99a3a 15deg 30deg);
+  opacity: 1;
+  animation: cafe-rays 4s steps(40) 2;
+}
+
+.cafe-reveal__sparkle,
+.cafe-reveal__puff {
+  position: absolute;
+  left: calc(50% + var(--x));
+  top: var(--y);
+  opacity: 0;
+}
+
+.cafe-reveal__sparkle {
+  animation: cafe-twinkle 800ms steps(2) 3;
+}
+
+.cafe-reveal__sparkle:nth-of-type(1) {
+  --x: -104px;
+  --y: 60px;
+}
+
+.cafe-reveal__sparkle:nth-of-type(2) {
+  --x: 84px;
+  --y: 48px;
+  animation-delay: 200ms;
+}
+
+.cafe-reveal__sparkle:nth-of-type(3) {
+  --x: -84px;
+  --y: 128px;
+  animation-delay: 400ms;
+}
+
+.cafe-reveal__sparkle:nth-of-type(4) {
+  --x: 76px;
+  --y: 116px;
+  animation-delay: 600ms;
+}
+
+.cafe-reveal__puff {
+  animation: cafe-puff 1000ms steps(6);
+}
+
+.cafe-reveal__puff:nth-of-type(1) {
+  --x: -72px;
+  --y: 100px;
+}
+
+.cafe-reveal__puff:nth-of-type(2) {
+  --x: -22px;
+  --y: 72px;
+  animation-delay: 120ms;
+}
+
+.cafe-reveal__puff:nth-of-type(3) {
+  --x: 28px;
+  --y: 100px;
+  animation-delay: 240ms;
+}
+
+@keyframes cafe-pot-shake {
+  25% {
+    translate: -4px 0;
+  }
+  75% {
+    translate: 4px 0;
+  }
+}
+
+@keyframes cafe-lid-rattle {
+  25% {
+    translate: 0 -4px;
+  }
+  75% {
+    translate: 0 -8px;
+  }
+}
+
+@keyframes cafe-drop {
+  from {
+    opacity: 1;
+    translate: 0 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0 88px;
+  }
+}
+
+@keyframes cafe-glow {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cafe-flash {
+  from {
+    opacity: 1;
+  }
+}
+
+@keyframes cafe-rays {
+  to {
+    rotate: 60deg;
+  }
+}
+
+@keyframes cafe-dish-pop {
+  from {
+    translate: 0 -20px;
+  }
+}
+
+@keyframes cafe-twinkle {
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes cafe-puff {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: 0 -40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cafe-reveal__dish,
+  .cafe-reveal__rays,
+  .cafe-reveal__sparkle,
+  .cafe-reveal__puff {
+    animation: none;
+  }
+}
