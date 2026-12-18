@@ -1,0 +1,118 @@
+/* ---- ゲーム中のすれちがいの帯(画面の上だけを覆う) ---- */
+
+.library-met {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: 176px;
+  overflow: hidden;
+  border-bottom: var(--px) solid var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+  animation: library-met-slide 3.5s steps(4) both;
+}
+
+@keyframes library-met-slide {
+  0% {
+    translate: 0 -100%;
+  }
+  8%,
+  92% {
+    translate: 0 0;
+  }
+  100% {
+    translate: 0 -100%;
+  }
+}
+
+.library-met__floor {
+  position: absolute;
+  inset: auto 0 0;
+  height: 20px;
+  border-top: var(--px) solid var(--ink);
+  background: #a0612e;
+}
+
+.library-met__cast {
+  position: absolute;
+  right: 16px;
+  bottom: 12px;
+  display: flex;
+  height: 96px;
+  animation: library-met-come 0.8s steps(8) 0.3s backwards;
+}
+
+.library-met__cast--many {
+  height: 48px;
+}
+
+/* アバターの絵の大きさが変わっても、帯の高さに合わせる */
+.library-met__walker svg {
+  width: auto;
+  height: 100%;
+}
+
+.library-met__walker:not(:first-child) {
+  margin-left: -8px;
+}
+
+@keyframes library-met-come {
+  from {
+    translate: 130px 0;
+  }
+}
+
+.library-met__text {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  max-width: calc(100% - 128px);
+  font-size: 14px;
+}
+
+.library-met__head {
+  padding: 2px 8px;
+  border: var(--px) solid var(--ink);
+  background: var(--pink);
+  line-height: 1.4;
+}
+
+.library-met__who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.library-met__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 20px;
+}
+
+.library-met__genre,
+.library-met__star {
+  flex: none;
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  font-size: 12px;
+}
+
+.library-met__star {
+  background: var(--yellow);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.library-met__star-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 8px;
+}
