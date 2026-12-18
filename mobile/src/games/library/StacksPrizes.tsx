@@ -10,7 +10,8 @@ export type Prize = { id: number; volume: Volume; from: Point; top: Point; to: P
 
 export const prizeTitle = (volume: Volume) => `「${SERIES_TITLES[volume.series]}」${volume.volume}巻`;
 
-const px = ({ x, y }: Point, name: string) => ({ [`--${name}-x`]: `${x}px`, [`--${name}-y`]: `${y}px` });
+/** 位置を CSS の変数 --name-x と --name-y にする */
+export const pointVars = ({ x, y }: Point, name: string) => ({ [`--${name}-x`]: `${x}px`, [`--${name}-y`]: `${y}px` });
 
 /** 掘り出し物の「浮かぶ→止まる→台車に入る」。動きを止める設定では、止まる所に出したままにする */
 export function StacksPrizes({ prizes }: { prizes: Prize[] }) {
@@ -20,7 +21,7 @@ export function StacksPrizes({ prizes }: { prizes: Prize[] }) {
         <div
           key={p.id}
           className="library-stacks__prize"
-          style={{ ...px(p.from, "from"), ...px(p.top, "top"), ...px(p.to, "to") } as CSSProperties}
+          style={{ ...pointVars(p.from, "from"), ...pointVars(p.top, "top"), ...pointVars(p.to, "to") } as CSSProperties}
         >
           <div className="library-stacks__prize-tag">
             <div>掘り出し物!</div>
