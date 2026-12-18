@@ -1,0 +1,93 @@
+.library-helpers {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.library-helpers__empty {
+  padding: 32px 16px;
+  border: var(--px) dashed var(--ink-soft);
+  text-align: center;
+}
+
+.library-helpers__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library-helpers__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+  /* 60人以上でも、画面の外の行は描かない */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
+}
+
+.library-helpers__row--away {
+  border-style: dashed;
+  border-color: var(--ink-soft);
+  opacity: 0.6;
+}
+
+/* 絵の左右は透明なので、枠からはみ出させて場所を取らない */
+.library-helpers__avatar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 56px;
+}
+
+.library-helpers__avatar svg {
+  flex: none;
+}
+
+.library-helpers__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.library-helpers__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.library-helpers__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.library-helpers__genre,
+.library-helpers__stars {
+  flex: none;
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  font-size: 12px;
+}
+
+.library-helpers__stars {
+  background: var(--yellow);
+  line-height: 1.4;
+}
+
+.library-helpers__sub {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
