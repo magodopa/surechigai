@@ -1,9 +1,19 @@
 use std::collections::VecDeque;
 
 use crate::engine::Received;
+use crate::store::REENCOUNTER_SECS;
 
 /// 1回の Write / Notify で送る断片の大きさの上限(ネイティブが伝える最大値がこれより大きくても超えない)
 pub const MAX_BLE_CHUNK: u32 = 512;
+/// 失敗してから再試行するまでの秒数
+pub const RETRY_DELAY_SECS: u32 = 30;
+/// 同じ相手に続けてこの回数失敗したら再試行をやめる
+pub const MAX_FAILURES: u32 = 3;
+/// `Connected` からこの秒数たっても終わらなければ切断する
+pub const CONNECT_TIMEOUT_SECS: u32 = 10;
+/// 交換に成功した相手へ再接続しない秒数。履歴の再会判定(REENCOUNTER_SECS)に合わせている
+/// が、別の方針なので定数は分けた
+pub const RECONNECT_COOLDOWN_SECS: u64 = REENCOUNTER_SECS;
 
 /// ネイティブが core に伝える BLE の出来事。peer はネイティブが付ける相手の識別子で、
 /// central 役と peripheral 役で重ならないようにする(例: `p:` と `c:` の接頭辞)
@@ -29,13 +39,37 @@ pub enum BleEvent {
     ChunkReceived { peer: String, chunk: Vec<u8> },
     /// どちらの役でも: 切断された、または購読が解除された
     Disconnected { peer: String },
+    /// `ScheduleTick` で頼んだ時間がたった。時間切れの確認に使う
+    Tick,
+}
+
+impl BleEvent {
+    /// 出来事の相手。`Tick` にはない
+    pub fn peer(&self) -> Option<&str> {
+        match self {
+            Self::Discovered { peer }
+            | Self::Connected { peer }
+            | Self::ConnectFailed { peer }
+            | Self::Ready { peer, .. }
+            | Self::WriteDone { peer }
+            | Self::WriteFailed { peer }
+            | Self::Subscribed { peer, .. }
+            | Self::NotifySent { peer }
+            | Self::ChunkReceived { peer, .. }
+            | Self::Disconnected { peer } => Some(peer),
+            Self::Tick => None,
+        }
+    }
 }
 
 /// core がネイティブに頼む、次にやること
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
 pub enum BleAction {
+    /// delay_secs 秒待ってから接続する。iOS は `CBConnectPeripheralOptionStartDelayKey` に渡して
+    /// 背面でも OS に待たせ、Android は自分で待ってから接続する
     Connect {
         peer: String,
+        delay_secs: u32,
     },
     Write {
         peer: String,
@@ -52,9 +86,14 @@ pub enum BleAction {
     Received {
         card: Received,
     },
+    /// after_secs 秒後に `BleEvent::Tick` を送る
+    ScheduleTick {
+        after_secs: u32,
+    },
 }
 
-/// 1つの相手との接続の状態。`Connect` を返してから `Disconnected` まで(peripheral は `Subscribed` から)残る
+/// 1つの相手との接続の状態。`Connect` を返してから、成功するか再試行をやめるまで残る
+/// (peripheral は `Subscribed` から `Disconnected` まで)
 #[derive(Default)]
 pub struct Link {
     /// 自分が接続した側(切断も自分が行う)
@@ -63,9 +102,23 @@ pub struct Link {
     pub pending: VecDeque<Vec<u8>>,
     pub wrote_all: bool,
     pub received: bool,
+    /// この相手に続けて失敗した回数
+    pub failures: u32,
+    /// `Connected` を受けた時刻。時間切れで切断を頼んだら None に戻す
+    pub connected_at: Option<u64>,
+    /// 時間切れや書き込みの失敗で切断を頼んだ。`Disconnected` まで送受信の出来事を無視する
+    pub closing: bool,
 }
 
 impl Link {
+    pub fn new_central(failures: u32) -> Self {
+        Self {
+            central: true,
+            failures,
+            ..Self::default()
+        }
+    }
+
     /// 自分のカードを書き終え、相手のカードも届いた
     pub fn done(&self) -> bool {
         self.wrote_all && self.received
@@ -119,6 +172,10 @@ mod tests {
         fn run(&mut self, max_writes: usize) {
             self.writes = 0;
             self.queue.push_back((0, discovered()));
+            self.pump(max_writes);
+        }
+
+        fn pump(&mut self, max_writes: usize) {
             while let Some((who, event)) = self.queue.pop_front() {
                 for action in self.engines[who].on_event(event.clone(), 1000).unwrap() {
                     self.log.push((who, action.clone()));
@@ -231,19 +288,112 @@ mod tests {
         assert!(!pair.disconnected_by(1));
     }
 
+    fn connect(delay_secs: u32) -> Vec<BleAction> {
+        vec![BleAction::Connect {
+            peer: peer("p:B"),
+            delay_secs,
+        }]
+    }
+
+    fn event(e: &Engine, event: BleEvent, now: u64) -> Vec<BleAction> {
+        e.on_event(event, now).unwrap()
+    }
+
+    fn connect_failed() -> BleEvent {
+        BleEvent::ConnectFailed { peer: peer("p:B") }
+    }
+
     #[test]
-    fn discovered_is_ignored_while_connecting() {
+    fn failure_is_retried_after_delay_and_discovered_is_ignored_meanwhile() {
         let a = engine("あ", 10);
-        let connect = vec![BleAction::Connect { peer: peer("p:B") }];
-        assert_eq!(a.on_event(discovered(), 0).unwrap(), connect);
-        assert_eq!(a.on_event(discovered(), 0).unwrap(), vec![]);
-        a.on_event(BleEvent::Disconnected { peer: peer("p:B") }, 0)
-            .unwrap();
-        assert_eq!(a.on_event(discovered(), 0).unwrap(), connect);
-        // 接続に失敗したときも、次に見つけたら接続し直す
-        a.on_event(BleEvent::ConnectFailed { peer: peer("p:B") }, 0)
-            .unwrap();
-        assert_eq!(a.on_event(discovered(), 0).unwrap(), connect);
+        assert_eq!(event(&a, discovered(), 0), connect(0));
+        assert_eq!(event(&a, discovered(), 0), vec![]);
+        assert_eq!(event(&a, connect_failed(), 1), connect(RETRY_DELAY_SECS));
+        assert_eq!(event(&a, discovered(), 2), vec![]);
+    }
+
+    #[test]
+    fn retry_stops_after_three_failures_and_discovered_starts_over() {
+        let a = engine("あ", 10);
+        event(&a, discovered(), 0);
+        for _ in 1..MAX_FAILURES {
+            assert_eq!(event(&a, connect_failed(), 1), connect(RETRY_DELAY_SECS));
+        }
+        assert_eq!(event(&a, connect_failed(), 1), vec![]);
+        assert_eq!(event(&a, discovered(), 2), connect(0));
+    }
+
+    #[test]
+    fn succeeded_peer_is_ignored_until_cooldown_passes() {
+        let mut pair = Pair::new(engine("あ", 10), engine("い", 10), 100);
+        pair.run(usize::MAX);
+        assert!(pair.disconnected_by(0));
+        let a = &pair.engines[0];
+        let cooldown = RECONNECT_COOLDOWN_SECS;
+        assert_eq!(event(a, discovered(), 1000 + cooldown - 1), vec![]);
+        assert_eq!(event(a, discovered(), 1000 + cooldown), connect(0));
+    }
+
+    #[test]
+    fn tick_disconnects_after_timeout_then_retries() {
+        let a = engine("あ", 10);
+        event(&a, discovered(), 100);
+        let connected = BleEvent::Connected { peer: peer("p:B") };
+        assert_eq!(
+            event(&a, connected, 100),
+            vec![BleAction::ScheduleTick {
+                after_secs: CONNECT_TIMEOUT_SECS
+            }]
+        );
+        assert_eq!(event(&a, BleEvent::Tick, 109), vec![]);
+        let disconnect = vec![BleAction::Disconnect { peer: peer("p:B") }];
+        assert_eq!(event(&a, BleEvent::Tick, 110), disconnect);
+        // 切断を頼んだ後は繰り返さない
+        assert_eq!(event(&a, BleEvent::Tick, 111), vec![]);
+        let disconnected = BleEvent::Disconnected { peer: peer("p:B") };
+        assert_eq!(event(&a, disconnected, 111), connect(RETRY_DELAY_SECS));
+    }
+
+    #[test]
+    fn events_after_timeout_only_disconnect() {
+        let a = engine("あ", 10);
+        event(&a, discovered(), 100);
+        event(&a, BleEvent::Connected { peer: peer("p:B") }, 100);
+        let ready = || BleEvent::Ready {
+            peer: peer("p:B"),
+            max_write_len: 20,
+        };
+        // 時間切れと同時に届いた Ready にも、遅れて届いた出来事にも送信を頼まない
+        let disconnect = vec![BleAction::Disconnect { peer: peer("p:B") }];
+        assert_eq!(event(&a, ready(), 110), disconnect);
+        assert_eq!(event(&a, ready(), 111), vec![]);
+        let write_done = BleEvent::WriteDone { peer: peer("p:B") };
+        assert_eq!(event(&a, write_done, 111), vec![]);
+        let disconnected = BleEvent::Disconnected { peer: peer("p:B") };
+        assert_eq!(event(&a, disconnected, 112), connect(RETRY_DELAY_SECS));
+    }
+
+    #[test]
+    fn tick_does_not_cut_completed_connection() {
+        let (a, b) = (engine("あ", 10), engine("い", 10));
+        event(&a, discovered(), 0);
+        event(&a, BleEvent::Connected { peer: peer("p:B") }, 0);
+        let ready = BleEvent::Ready {
+            peer: peer("p:B"),
+            max_write_len: 512,
+        };
+        assert!(matches!(event(&a, ready, 0)[..], [BleAction::Write { .. }]));
+        event(&a, BleEvent::WriteDone { peer: peer("p:B") }, 1);
+        let chunk = b.outgoing_chunks(512).unwrap().remove(0);
+        let received = BleEvent::ChunkReceived {
+            peer: peer("p:B"),
+            chunk,
+        };
+        assert!(matches!(
+            event(&a, received, 2)[..],
+            [BleAction::Received { .. }, BleAction::Disconnect { .. }]
+        ));
+        assert_eq!(event(&a, BleEvent::Tick, 100), vec![]);
     }
 
     #[test]
@@ -253,11 +403,12 @@ mod tests {
         // A の Write を最後の1つ手前までで止める
         pair.run(chunks.len() - 1);
         assert!(pair.received(1).is_empty());
+        let mut retry = vec![];
         for (who, p) in [(0, "p:B"), (1, "c:A")] {
-            pair.engines[who]
-                .on_event(BleEvent::Disconnected { peer: peer(p) }, 1000)
-                .unwrap();
+            let disconnected = BleEvent::Disconnected { peer: peer(p) };
+            retry.extend(event(&pair.engines[who], disconnected, 1000));
         }
+        assert_eq!(retry, connect(RETRY_DELAY_SECS));
         // 切断前の分が残っていれば、最後の1つで完成してしまう
         let last = BleEvent::ChunkReceived {
             peer: peer("c:A"),
@@ -268,8 +419,11 @@ mod tests {
             .on_event(BleEvent::Disconnected { peer: peer("c:A") }, 1000)
             .unwrap();
 
+        // 再試行の Connect をネイティブが実行したものとして続ける
         pair.log.clear();
-        pair.run(usize::MAX);
+        pair.writes = 0;
+        pair.apply(0, retry.remove(0), usize::MAX);
+        pair.pump(usize::MAX);
         assert_eq!(pair.received(0).len(), 1);
         assert_eq!(pair.received(1).len(), 1);
         assert!(pair.disconnected_by(0));
