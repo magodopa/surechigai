@@ -1,0 +1,158 @@
+/* 手伝いの人の層。タップは下の棚に通す */
+.library-people {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 棚の高さは端末で変わるので、cqh で棚の段に合わせる */
+.library-people--shelf {
+  container-type: size;
+}
+
+.library-people--x1 {
+  --scale: 1;
+  --climb: -24px;
+}
+
+.library-people--x2 {
+  --scale: 2;
+  --climb: -96px;
+}
+
+/* 足もとは、床の縁に少しかかる高さ */
+.library-people__ladder {
+  position: absolute;
+  top: 6%;
+  bottom: -8px;
+  left: calc(250 / 390 * 100%);
+  width: 40px;
+  margin-left: -20px;
+  border: solid var(--orange);
+  border-width: 0 8px;
+  outline: var(--px) solid var(--ink);
+  background: repeating-linear-gradient(to bottom, transparent 0 20px, var(--orange) 20px 28px);
+}
+
+.library-people__person {
+  position: absolute;
+  left: calc(var(--x) / 390 * 100%);
+  margin-left: calc(-16px * var(--scale));
+}
+
+.library-people__person > img {
+  display: block;
+}
+
+.library-people__person--front {
+  bottom: -8px;
+}
+
+/* 低い画面では、登りきっても吹き出しが棚の上に出ない高さまで下げる */
+.library-people__person--ladder {
+  z-index: 1;
+  bottom: max(-8px, min(53cqh, 100cqh - 108px) - 96px);
+  animation: library-people-climb 4s steps(8) infinite alternate;
+}
+
+/* 5人が縦に並ぶ。低い画面では間をつめる */
+.library-people--x1 .library-people__person--ladder {
+  bottom: calc(max(-8px, min(48px, 100cqh - 424px)) + var(--step) * min(76px, (100cqh - 64px) / 4));
+  animation: library-people-climb 3s steps(6) infinite alternate;
+}
+
+@keyframes library-people-climb {
+  to {
+    transform: translateY(var(--climb));
+  }
+}
+
+/* 棚の段の板の上。段の高さは StacksShelf.css の枠・余白と同じ数から出す */
+.library-people__person--row {
+  top: calc(8px + (var(--step) + 1) * (100cqh - 60px) / 5 + var(--step) * 8px - 48px);
+  animation: library-people-sidle 3s steps(3) infinite alternate;
+}
+
+@keyframes library-people-sidle {
+  to {
+    transform: translateX(12px);
+  }
+}
+
+.library-people__person--floor {
+  z-index: var(--step);
+  bottom: calc(32px - var(--step) * 20px);
+  animation: library-people-walk 4s steps(10) infinite alternate;
+}
+
+.library-people--x1 .library-people__person--floor {
+  bottom: calc(48px - var(--step) * 18px);
+}
+
+.library-people--alone .library-people__person--floor {
+  animation: library-people-walk-far 5s steps(15) infinite alternate;
+}
+
+.library-people__person--floor > img {
+  animation: library-stacks-bob 0.6s steps(1) infinite;
+}
+
+@keyframes library-people-walk {
+  to {
+    transform: translateX(60px);
+  }
+}
+
+@keyframes library-people-walk-far {
+  to {
+    transform: translateX(150px);
+  }
+}
+
+/* 頭の右上。「?」「…」「!」を縦に並べ、1つ分の窓から見せて切り替える */
+.library-people__bubble {
+  position: absolute;
+  z-index: 2;
+  top: -12px;
+  left: 48px;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+  line-height: 24px;
+  text-align: center;
+}
+
+.library-people__bubble > span {
+  display: block;
+  animation: library-people-think 3s steps(1) infinite;
+}
+
+.library-people__person--front .library-people__bubble > span {
+  animation-delay: 1s;
+}
+
+@keyframes library-people-think {
+  40% {
+    transform: translateY(-24px);
+  }
+
+  75%,
+  100% {
+    transform: translateY(-48px);
+  }
+}
+
+.library-people__more {
+  position: absolute;
+  z-index: 3;
+  bottom: 4px;
+  left: 8px;
+  padding: 0 4px;
+  border: 2px solid var(--ink);
+  background: var(--white);
+  font-size: 12px;
+  line-height: 1.4;
+}

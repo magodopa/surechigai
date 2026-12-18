@@ -1,11 +1,14 @@
 import "./StacksTab.css";
 import { type CSSProperties, useRef, useState } from "react";
 import { Sprite } from "../../pixel/Sprite";
+import { useCrowd } from "./crowd";
 import { COLS, newShelf, remaining, ROWS, type Shelf, type Side, take, unitFor, wholeBooks } from "./shelf";
+import { Lamp, Trucks } from "./StacksFloorTools";
+import { FloorPeople, ShelfPeople } from "./StacksPeople";
 import { StacksShelf } from "./StacksShelf";
 import { type Point, type Prize, prizeTitle, StacksPrizes } from "./StacksPrizes";
 import { formatCount, formatRate, GENRE_COLORS, genreOf } from "./text";
-import type { LibraryState, Volume } from "./types";
+import type { LibraryState, ToolId, Volume } from "./types";
 import { useAutoTake } from "./useAutoTake";
 import type { LibraryActions } from "./useLibrary";
 import { useTapQueue } from "./useTapQueue";
@@ -40,6 +43,10 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
 
   // 台車に見せる本の数。飛んでいる分は、台車に入ってから増やす
   const shown = Math.max(0, state.picked.length - prizes.length);
+
+  const countOf = (id: ToolId) => state.tools.find((tool) => tool.id === id)?.count ?? 0;
+  const hasLadder = countOf("ladder") > 0;
+  const crowd = useCrowd(state.helpers, hasLadder);
 
   // 1回の描画の間に何度取っても数えもらさないよう、棚はここが正で、描画用の shelf はその写し
   const latest = useRef({ shelf, state, shown });
@@ -145,6 +152,7 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
           {flowing && <StacksShelf key={`out-${flowing.no}`} shelf={flowing} flow="out" />}
           <StacksShelf key={shelf.no} shelf={shelf} flow={flowing && "in"} />
         </button>
+        <ShelfPeople crowd={crowd} hasLadder={hasLadder} />
         <div className="library-stacks__floats" aria-hidden="true">
           {floats.map((f) => (
             <span
@@ -158,6 +166,9 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
         </div>
       </div>
       <div className="library-stacks__floor">
+        {countOf("light") > 0 && <Lamp />}
+        <FloorPeople crowd={crowd} />
+        <Trucks count={countOf("truck")} />
         <button
           className="library-stacks__cart"
           disabled={shown === 0}
