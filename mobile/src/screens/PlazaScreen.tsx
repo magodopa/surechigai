@@ -5,7 +5,8 @@ import { Avatar } from "../pixel/Avatar";
 import { Icon } from "../pixel/Icon";
 import { CAMPUS, CAMPUS_PALETTE, CLOUD, CLOUD_PALETTE, FLOWER, FLOWER_PALETTE, TREE, TREE_PALETTE } from "../pixel/scene";
 import { Sprite } from "../pixel/Sprite";
-import { MY_AVATAR_KEY } from "./MeScreen";
+import { MY_AVATAR_KEY } from "../avatar/myAvatar";
+import type { AvatarSettings } from "../avatar/settings";
 
 /** 広場に出す最大人数。多すぎると重なって見えない */
 const MAX_IN_PLAZA = 12;
@@ -25,12 +26,13 @@ const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)")
 
 interface Props {
   encounters: HistoryItem[];
+  myAvatar: AvatarSettings;
   arrivalCount: number;
   onOpenGate: () => void;
   onSelect: (e: HistoryItem) => void;
 }
 
-export function PlazaScreen({ encounters, arrivalCount, onOpenGate, onSelect }: Props) {
+export function PlazaScreen({ encounters, myAvatar, arrivalCount, onOpenGate, onSelect }: Props) {
   const visitors = encounters.slice(0, MAX_IN_PLAZA);
   // 顔ぶれが変わったときだけ作り直す(毎回作ると歩かせるタイマーが止まる)
   const keyList = [MY_AVATAR_KEY, ...visitors.map((v) => v.id)].join(",");
@@ -96,7 +98,7 @@ export function PlazaScreen({ encounters, arrivalCount, onOpenGate, onSelect }: 
               disabled={isMe}
               aria-label={isMe ? "じぶん" : displayName(person?.name ?? "")}
             >
-              <Avatar publicKey={k} scale={4} bob />
+              <Avatar settings={isMe ? myAvatar : undefined} publicKey={k} scale={2} bob />
             </button>
           );
         })}

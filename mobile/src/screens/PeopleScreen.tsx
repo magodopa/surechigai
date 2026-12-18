@@ -16,7 +16,7 @@ export function PeopleScreen({ encounters, onSelect }: { encounters: HistoryItem
           {encounters.map((e) => (
             <li key={e.id}>
               <button className="person" onClick={() => onSelect(e)}>
-                <Avatar publicKey={e.id} scale={3} />
+                <Avatar publicKey={e.id} scale={2} crop="bust" />
                 <span className="person__text">
                   <span className="person__name">{displayName(e.name)}</span>
                   {e.message && <span className="person__message">{e.message}</span>}

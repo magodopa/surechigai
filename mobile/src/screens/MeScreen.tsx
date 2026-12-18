@@ -1,19 +1,17 @@
 import { useState } from "react";
 import { MAX_MESSAGE_CHARS, MAX_NAME_CHARS, type Profile } from "../api";
 import { charCount } from "../format";
+import type { AvatarSettings } from "../avatar/settings";
 import { Avatar } from "../pixel/Avatar";
-
-/** 自分のアバターの仮の鍵。本物の公開鍵を Bridge から受け取れるようになったら差し替える */
-export const MY_AVATAR_KEY = "me";
-
 
 interface Props {
   profile: Profile;
+  avatar: AvatarSettings;
   /** 失敗したら画面に出せる日本語の文を返す */
   onSave: (p: Profile) => Promise<string | undefined>;
 }
 
-export function MeScreen({ profile, onSave }: Props) {
+export function MeScreen({ profile, avatar, onSave }: Props) {
   const [name, setName] = useState(profile.name);
   const [message, setMessage] = useState(profile.message);
   const [status, setStatus] = useState<string>();
@@ -25,7 +23,7 @@ export function MeScreen({ profile, onSave }: Props) {
     <section className="screen screen--paper" aria-label="じぶん">
       <h1 className="screen-title">じぶん</h1>
       <div className="me-card">
-        <Avatar publicKey={MY_AVATAR_KEY} scale={6} bob />
+        <Avatar settings={avatar} scale={2} bob />
         <p className="me-card__hint">すれちがった人には、このカードが届きます</p>
       </div>
       <form
