@@ -23,7 +23,7 @@ export function PersonSheet({ person, onClose }: { person: HistoryItem | undefin
     >
       {person && (
         <div className="sheet__body">
-          <Avatar publicKey={person.id} scale={6} bob />
+          <Avatar publicKey={person.id} scale={2} bob />
           <h2>{displayName(person.name)}</h2>
           {person.message && <p className="bubble">{person.message}</p>}
           <dl className="stats">

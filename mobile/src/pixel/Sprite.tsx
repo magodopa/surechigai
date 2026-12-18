@@ -4,6 +4,9 @@ import type { CSSProperties } from "react";
 export type Bitmap = readonly string[];
 export type Palette = Readonly<Record<string, string>>;
 
+/** 輪郭線や目に使う、いちばん濃い色 */
+export const INK = "#3A2A5C";
+
 interface Props {
   bitmap: Bitmap;
   palette: Palette;

@@ -34,7 +34,7 @@ export function GateScreen({ arrivals, onDone }: Props) {
           <span className="gate__sign">ようこそ</span>
         </div>
         <div key={person.id} className="gate__walker">
-          <Avatar publicKey={person.id} scale={9} bob />
+          <Avatar publicKey={person.id} scale={3} bob />
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 import type { Bitmap, Palette } from "./Sprite";
-import { INK } from "./avatarSprite";
+import { INK } from "./Sprite";
 
 /** 広場の背景に置くドット絵。キャンパスの建物、木、雲 */
 
