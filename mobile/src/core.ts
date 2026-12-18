@@ -1,5 +1,15 @@
 // Tauri のコマンドを呼ぶのはこのファイルだけ。画面を替えるときはここを差し替える
 import { invoke } from "@tauri-apps/api/core";
+import type {
+  AwayReport,
+  FacilityId,
+  LibraryOpened,
+  LibraryState,
+  LibraryTapped,
+  LibraryUpdate,
+  ToolId,
+  Volume,
+} from "./games/library/types";
 
 export type Profile = { name: string; message: string };
 
@@ -42,3 +52,19 @@ export const loadGame = () => invoke<string | null>("load_game");
 export const saveGame = (json: string) => invoke<void>("save_game", { json });
 /** 保存したあとの状態を返す。失敗すると日本語の文で reject される */
 export const setEnabled = (on: boolean) => invoke<Status>("set_enabled", { on });
+
+// ミニゲーム「書庫のさがしもの」。どれも、その時刻まで進めてから処理する。できない操作(しおり不足など)は何も起きない
+/** ゲームを開いたときに1回だけ呼ぶ */
+export const libraryOpen = () => invoke<LibraryOpened>("library_open");
+/** ゲームを開いている間、1秒ごとに呼ぶ */
+export const libraryState = () => invoke<LibraryUpdate>("library_state");
+/** ゲームを開かずに、留守の間の進みだけを見る。まだ始めていなければ null */
+export const libraryAway = () => invoke<AwayReport | null>("library_away");
+export const libraryTap = (count: number) => invoke<LibraryTapped>("library_tap", { count });
+export const libraryBuyTool = (tool: ToolId) => invoke<LibraryState>("library_buy_tool", { tool });
+export const libraryBuyFacility = (facility: FacilityId) => invoke<LibraryState>("library_buy_facility", { facility });
+export const libraryShelve = ({ series, volume }: Volume) => invoke<LibraryState>("library_shelve", { series, volume });
+export const libraryGive = ({ series, volume }: Volume, helperId: string) =>
+  invoke<LibraryState>("library_give", { series, volume, helperId });
+/** 目的の本を見つけたあと、次の書庫に移る */
+export const libraryNext = () => invoke<LibraryState>("library_next");
