@@ -4,8 +4,11 @@
 
 pub mod game;
 pub mod play;
+pub mod report;
 pub mod rules;
+mod session;
 pub mod shop;
+pub mod view;
 
 #[cfg(test)]
 mod pace_tests;
