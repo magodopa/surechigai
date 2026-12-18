@@ -17,6 +17,13 @@
   background: var(--white);
 }
 
+.gate__away {
+  align-self: center;
+  margin-top: 8px;
+  font-size: 14px;
+  text-align: center;
+}
+
 .gate__stage {
   position: relative;
   flex: 1;
