@@ -154,6 +154,7 @@ extension BLEService: CBCentralManagerDelegate {
 
     func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
         links[peripheral.identifier] = nil
+        engine.dropPeer(peer: "p:\(peripheral.identifier)")
     }
 }
 
@@ -229,6 +230,8 @@ extension BLEService: CBPeripheralManagerDelegate {
         _ peripheral: CBPeripheralManager, central: CBCentral, didUnsubscribeFrom characteristic: CBCharacteristic
     ) {
         notifyQueues[central.identifier] = nil
+        // peripheral 側には切断通知がないため、購読解除を切断とみなす
+        engine.dropPeer(peer: "c:\(central.identifier)")
     }
 
     func peripheralManagerIsReady(toUpdateSubscribers peripheral: CBPeripheralManager) {
