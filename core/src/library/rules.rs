@@ -12,7 +12,8 @@ fn cap(x: f64) -> f64 {
 }
 
 /// 手伝いの人の専門
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Genre {
     Literature,
     Science,
@@ -21,8 +22,8 @@ pub enum Genre {
 }
 
 /// 公開鍵の先頭バイトは偏らないので、そのまま4つに分ける
-pub fn genre_of(public_key: &[u8; 32]) -> Genre {
-    match public_key[0] % 4 {
+pub fn genre_of(public_key: &[u8]) -> Genre {
+    match public_key.first().copied().unwrap_or(0) % 4 {
         0 => Genre::Literature,
         1 => Genre::Science,
         2 => Genre::Art,
@@ -49,6 +50,7 @@ pub fn library_size(library: u32) -> f64 {
 
 /// しおりで何度でも買える道具
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Tool {
     /// 台車
     Cart,
@@ -97,6 +99,7 @@ impl Tool {
 
 /// しおりで1回だけ買える施設
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Facility {
     /// 閲覧室
     ReadingRoom,
@@ -151,6 +154,17 @@ impl Upgrades {
         self.facilities.contains(&facility)
     }
 
+    /// しおりを払ったかは確かめない
+    pub fn add_tool(&mut self, tool: Tool) {
+        let count = self.tools.entry(tool).or_default();
+        *count = count.saturating_add(1);
+    }
+
+    /// しおりを払ったかは確かめない
+    pub fn build(&mut self, facility: Facility) {
+        self.facilities.insert(facility);
+    }
+
     fn power(&self, tool: Tool) -> f64 {
         tool.power(self.count(tool))
     }
@@ -173,8 +187,13 @@ impl Upgrades {
         };
         cap((1.0 + per_star * (stars(count_met) - 1) as f64)
             * (1.0 + per_matching * given.matching as f64 + per_other * given.other as f64)
-            * (1.0 + 0.07 * self.power(Tool::Ladder))
+            * self.ladder_bonus()
             * overall)
+    }
+
+    /// 手伝いの人の速さにかかる、脚立の倍率
+    pub fn ladder_bonus(&self) -> f64 {
+        1.0 + 0.07 * self.power(Tool::Ladder)
     }
 
     /// ブックトラックの毎秒の冊数
