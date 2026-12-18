@@ -1,0 +1,21 @@
+.library-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: var(--px) solid var(--ink);
+  background: var(--white);
+}
+
+.library-tabs button {
+  height: 64px;
+  border: 0;
+  border-right: var(--px) solid var(--ink);
+  background: var(--white);
+}
+
+.library-tabs button:last-child {
+  border-right: 0;
+}
+
+.library-tabs button[aria-current="page"] {
+  background: var(--yellow);
+}

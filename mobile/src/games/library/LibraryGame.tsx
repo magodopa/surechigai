@@ -1,0 +1,28 @@
+import "./library.css";
+import { useState } from "react";
+import { FoundDialog } from "./FoundDialog";
+import { StatusBar } from "./StatusBar";
+import { TabBar, type Tab } from "./TabBar";
+import { useLibrary } from "./useLibrary";
+
+/** ミニゲーム「書庫のさがしもの」。画面の切りかえだけを持ち、中身は各ファイルに分けている */
+export function LibraryGame() {
+  const { state, error, actions } = useLibrary();
+  const [tab, setTab] = useState<Tab>("stacks");
+
+  if (!state) return <p className="library__message">{error ?? "書庫を開いています…"}</p>;
+
+  return (
+    <div className="library">
+      <StatusBar state={state} />
+      {error && (
+        <p className="library__message" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="library__body" />
+      <TabBar tab={tab} onChange={setTab} />
+      {state.found && <FoundDialog library={state.library} onNext={actions.nextLibrary} />}
+    </div>
+  );
+}
