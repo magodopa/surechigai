@@ -2,7 +2,8 @@ import "./StacksTab.css";
 import { type CSSProperties, useRef, useState } from "react";
 import { Sprite } from "../../pixel/Sprite";
 import { useCrowd } from "./crowd";
-import { COLS, newShelf, remaining, ROWS, type Shelf, type Side, take, unitFor, wholeBooks } from "./shelf";
+import { bookColor, COLS, newShelf, remaining, ROWS, type Shelf, type Side, take, unitFor, wholeBooks } from "./shelf";
+import { StacksFlights } from "./StacksFlights";
 import { Lamp, Trucks } from "./StacksFloorTools";
 import { FloorPeople, ShelfPeople } from "./StacksPeople";
 import { StacksShelf } from "./StacksShelf";
@@ -10,6 +11,8 @@ import { type Point, type Prize, prizeTitle, StacksPrizes } from "./StacksPrizes
 import { formatCount, formatRate, GENRE_COLORS, genreOf } from "./text";
 import type { LibraryState, ToolId, Volume } from "./types";
 import { useAutoTake } from "./useAutoTake";
+import { useDelivery } from "./useDelivery";
+import { useLater } from "./useLater";
 import type { LibraryActions } from "./useLibrary";
 import { useTapQueue } from "./useTapQueue";
 
@@ -59,6 +62,8 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const shelfRef = useRef<HTMLButtonElement>(null);
   const cartRef = useRef<HTMLSpanElement>(null);
+  const later = useLater();
+  const { hands, trucks, flights, deliver } = useDelivery(rootRef, crowd, countOf("truck"));
 
   const takeBooks = (side: Side, books: number) => {
     const next = take(latest.current.shelf, side, books, unitFor(latest.current.state.per_tap));
@@ -67,7 +72,7 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
     if (next.emptied) {
       setFlowing(next.emptied);
       clearTimeout(flowTimer.current);
-      flowTimer.current = setTimeout(() => setFlowing(undefined), EMPTY_SHELF_MS);
+      flowTimer.current = later(() => setFlowing(undefined), EMPTY_SHELF_MS);
     }
     return next.book;
   };
@@ -75,7 +80,7 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
   const float = (book: number, text: string, bg: string) => {
     const id = ++seq.current;
     setFloats((all) => [...all.slice(1 - MAX_FLOATS), { id, book, lane: id % 3, text, bg }]);
-    setTimeout(() => setFloats((all) => all.filter((f) => f.id !== id)), FLOAT_MS);
+    later(() => setFloats((all) => all.filter((f) => f.id !== id)), FLOAT_MS);
   };
 
   /** 棚の book 番目の本の中心。root の左上からの位置。棚の枠・余白は StacksShelf.css と同じ数 */
@@ -105,7 +110,7 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
     for (const volume of finds) {
       const id = ++seq.current;
       setPrizes((all) => (all.length >= MAX_FLYING ? all : [...all, { id, volume, from, top, to }]));
-      setTimeout(() => {
+      later(() => {
         setPrizes((all) => all.filter((p) => p.id !== id));
         setLanded((n) => n + 1);
         setHeard(`掘り出し物${prizeTitle(volume)}を拾った`);
@@ -128,8 +133,8 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
   useAutoTake(state, (taker, books) => {
     const whole = wholeBooks(carry.current, taker.key, books);
     if (whole < 1) return;
-    // 人の層を足すときは、ここで「taker が、棚の book 番目の本を取った」を渡す
     const book = takeBooks("back", whole);
+    deliver(taker.key, bookCenter(book), bookColor(book, latest.current.shelf.no));
     float(book, `${taker.name} +${formatCount(whole)}`, taker.color);
   });
 
@@ -152,7 +157,7 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
           {flowing && <StacksShelf key={`out-${flowing.no}`} shelf={flowing} flow="out" />}
           <StacksShelf key={shelf.no} shelf={shelf} flow={flowing && "in"} />
         </button>
-        <ShelfPeople crowd={crowd} hasLadder={hasLadder} />
+        <ShelfPeople crowd={crowd} hands={hands} hasLadder={hasLadder} />
         <div className="library-stacks__floats" aria-hidden="true">
           {floats.map((f) => (
             <span
@@ -167,8 +172,8 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
       </div>
       <div className="library-stacks__floor">
         {countOf("light") > 0 && <Lamp />}
-        <FloorPeople crowd={crowd} />
-        <Trucks count={countOf("truck")} />
+        <FloorPeople crowd={crowd} hands={hands} />
+        <Trucks trucks={trucks} />
         <button
           className="library-stacks__cart"
           disabled={shown === 0}
@@ -196,6 +201,7 @@ export function StacksTab({ state, actions, onOpenPicked }: Props) {
           </span>
         </button>
       </div>
+      <StacksFlights flights={flights} />
       <StacksPrizes prizes={prizes} />
       <div className="library-stacks__heard" role="status">
         {heard}

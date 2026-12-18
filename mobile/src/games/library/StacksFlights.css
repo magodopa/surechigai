@@ -1,0 +1,31 @@
+/* 人とブックトラックの手前、浮かぶ数の奥 */
+.library-stacks__flights {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 胸の前で持つ本と同じ大きさ。動きを止める設定では見せない */
+.library-stacks__flight {
+  position: absolute;
+  top: calc(-5px * var(--scale));
+  left: calc(-7px * var(--scale));
+  width: calc(14px * var(--scale));
+  height: calc(10px * var(--scale));
+  border: calc(1px * var(--scale)) solid var(--ink);
+  opacity: 0;
+  animation: library-stacks-fly 0.35s steps(7);
+}
+
+@keyframes library-stacks-fly {
+  from {
+    opacity: 1;
+    translate: var(--from-x) var(--from-y);
+  }
+
+  to {
+    opacity: 1;
+    translate: var(--to-x) var(--to-y);
+  }
+}
