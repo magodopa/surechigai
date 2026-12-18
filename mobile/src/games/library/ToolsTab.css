@@ -1,0 +1,227 @@
+.library-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.library-tools ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 店先。上はひさし、下はカウンター。左右と上は、画面の端まで広げる */
+.library-tools__front {
+  position: relative;
+  height: 160px;
+  margin: -16px -16px 4px;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 28px / 100% var(--px) no-repeat,
+    repeating-linear-gradient(90deg, var(--pink) 0 24px, var(--white) 24px 48px) 0 0 / 100% 28px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 100% / 100% 44px no-repeat,
+    color-mix(in srgb, var(--pink) 22%, var(--white));
+}
+
+.library-tools__front::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 var(--px);
+  height: 36px;
+  background: #a0612e;
+}
+
+.library-tools__sign,
+.library-tools__says {
+  position: absolute;
+  top: 40px;
+  border: var(--px) solid var(--ink);
+}
+
+.library-tools__sign {
+  left: 16px;
+  padding: 0 12px;
+  background: var(--yellow);
+  font-size: 20px;
+}
+
+.library-tools__says {
+  right: 16px;
+  left: 120px;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--white);
+  font-size: 14px;
+}
+
+.library-tools__keeper {
+  position: absolute;
+  bottom: 40px;
+  left: 40px;
+}
+
+.library-tools__heading {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.library-tools__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.library-tools__card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+}
+
+.library-tools__art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 80px;
+  background: var(--paper);
+  border-bottom: var(--px) solid var(--ink);
+}
+
+.library-tools__count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 0 4px;
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.library-tools__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+
+.library-tools__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-tools__desc {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 6px;
+  min-height: 40px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.library-tools__nowrap {
+  white-space: nowrap;
+}
+
+.library-tools__facilities {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.library-tools__facility {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: var(--px) solid var(--ink);
+  background-color: var(--sky);
+  background-image:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 50%) 0 4px, transparent 4px 24px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 50%) 0 4px, transparent 4px 24px);
+}
+
+.library-tools__facility > svg {
+  flex: none;
+}
+
+.library-tools__facility-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.library-tools__facility-text .library-tools__desc {
+  display: block;
+  min-height: 0;
+  color: var(--ink);
+}
+
+/* 買うボタン。値段の桁が変わっても大きさは変えない */
+.library-tools__buy,
+.library-tools__built {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: var(--px) solid var(--ink);
+  font-size: 16px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.library-tools__buy {
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.library-tools__facility .library-tools__buy,
+.library-tools__built {
+  flex: none;
+  width: 104px;
+}
+
+.library-tools__buy--can {
+  background: var(--color);
+  color: var(--ink);
+  box-shadow: 0 var(--px) 0 var(--ink);
+}
+
+.library-tools__buy--can:active {
+  transform: translateY(var(--px));
+  box-shadow: none;
+}
+
+.library-tools__buy--near {
+  background: var(--white);
+  color: var(--ink);
+}
+
+/* たまった分だけ、左から色で埋まる */
+.library-tools__buy--near::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill);
+  background: var(--color);
+}
+
+.library-tools__buy > * {
+  position: relative;
+}
+
+.library-tools__built {
+  background: var(--ink-soft);
+  color: var(--white);
+  font-size: 14px;
+}
