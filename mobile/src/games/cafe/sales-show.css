@@ -1,0 +1,147 @@
+/* ---- 丘の上の喫茶店 ---- */
+
+.cafe-hill {
+  --cafe-grass: #9db57f;
+  --cafe-ground-height: 32px;
+  --cafe-hilltop: 80px;
+
+  background: var(--cafe-sky);
+}
+
+.cafe-hill__cloud {
+  position: absolute;
+  top: 64px;
+  left: 24px;
+}
+
+.cafe-hill__ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--cafe-ground-height);
+  border-top: var(--px) solid var(--ink);
+  background: var(--cafe-grass);
+}
+
+/* 丘と店とお客さんの位置をそろえるため、幅を決めて右に寄せる */
+.cafe-hill__view {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 360px;
+}
+
+.cafe-hill__slope,
+.cafe-hill__tree,
+.cafe-hill__building,
+.cafe-hill__customer,
+.cafe-hill__helper,
+.cafe-hill__bubble,
+.cafe-hill__earned {
+  position: absolute;
+}
+
+.cafe-hill__slope {
+  right: 0;
+  bottom: 0;
+}
+
+.cafe-hill__tree {
+  left: 148px;
+  bottom: var(--cafe-hilltop);
+}
+
+.cafe-hill__building {
+  left: 204px;
+  bottom: calc(var(--cafe-hilltop) - 4px);
+}
+
+.cafe-hill__customer {
+  left: 288px;
+  bottom: calc(var(--cafe-hilltop) - 4px);
+  opacity: 0;
+  animation: cafe-climb 1200ms;
+}
+
+.cafe-hill__helper {
+  left: 248px;
+  bottom: calc(var(--cafe-hilltop) - 4px);
+}
+
+.cafe-hill__bubble {
+  top: 72px;
+  right: 168px;
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+  opacity: 0;
+  animation: cafe-bubble 1200ms steps(1) 1200ms;
+}
+
+.cafe-hill__bubble::after {
+  content: "";
+  position: absolute;
+  top: 12px;
+  right: -12px;
+  width: 8px;
+  height: 8px;
+  border: solid var(--ink);
+  border-width: var(--px) var(--px) var(--px) 0;
+  background: var(--cafe-surface);
+}
+
+.cafe-hill__earned {
+  top: 12px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  background: var(--cafe-surface);
+  opacity: 0;
+  animation: cafe-earned 800ms steps(4) 1600ms;
+}
+
+@keyframes cafe-climb {
+  from {
+    opacity: 1;
+    translate: -328px 48px;
+    animation-timing-function: steps(6);
+  }
+  14% {
+    translate: -284px 48px;
+    animation-timing-function: steps(12);
+  }
+  56% {
+    translate: -144px 0;
+    animation-timing-function: steps(12);
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes cafe-bubble {
+  from {
+    opacity: 1;
+    translate: 8px 0;
+  }
+  10%,
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes cafe-earned {
+  from {
+    opacity: 1;
+    translate: 0 20px;
+  }
+  40%,
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}

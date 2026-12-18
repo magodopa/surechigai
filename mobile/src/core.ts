@@ -11,6 +11,16 @@ export type HistoryItem = {
   count: number;
 };
 
+export type Delivery = {
+  id: number;
+  /** 届けてくれた相手。HistoryItem の id と同じ */
+  from_id: string;
+  /** 履歴にいなければ空 */
+  from_name: string;
+  ingredient: string;
+  received_at_secs: number;
+};
+
 /** enabled は保存してある設定。reason は ON なのに交換が動いていない理由 */
 export type Status = { enabled: boolean; reason: string | null };
 
@@ -26,5 +36,9 @@ export const getStatus = () => invoke<Status>("get_status");
 /** 失敗すると画面に出せる日本語の文で reject される */
 export const saveProfile = (name: string, message: string) =>
   invoke<void>("save_profile", { name, message });
+export const getDeliveries = () => invoke<Delivery[]>("get_deliveries");
+/** まだ一度も保存していなければ null */
+export const loadGame = () => invoke<string | null>("load_game");
+export const saveGame = (json: string) => invoke<void>("save_game", { json });
 /** 保存したあとの状態を返す。失敗すると日本語の文で reject される */
 export const setEnabled = (on: boolean) => invoke<Status>("set_enabled", { on });

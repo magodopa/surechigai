@@ -9,8 +9,9 @@ use crate::ble::{
 };
 use crate::card::{self, Card, CardError};
 use crate::chunk::{self, Reassembler};
+use crate::ingredient;
 pub use crate::store::REENCOUNTER_SECS;
-use crate::store::{HistoryEntry, Store, StoreError};
+use crate::store::{Delivery, HistoryEntry, Store, StoreError};
 
 /// 最後の断片からこの秒数以上たった未完成のカードは捨てる
 pub const INCOMPLETE_CARD_TIMEOUT_SECS: u64 = 30;
@@ -148,6 +149,21 @@ impl Engine {
         Ok(self.state.lock().unwrap().store.history()?)
     }
 
+    /// 新しくすれ違った相手が届けてくれた材料。届いた順
+    pub fn deliveries(&self) -> Result<Vec<Delivery>, EngineError> {
+        Ok(self.state.lock().unwrap().store.deliveries()?)
+    }
+
+    /// まだ一度も保存していなければ None
+    pub fn load_game(&self) -> Result<Option<String>, EngineError> {
+        Ok(self.state.lock().unwrap().store.game_state()?)
+    }
+
+    /// ミニゲームの状態を丸ごと上書きする。中身の JSON は画面が決める
+    pub fn save_game(&self, json: String) -> Result<(), EngineError> {
+        Ok(self.state.lock().unwrap().store.set_game_state(&json)?)
+    }
+
     /// 切断した相手の未完成のカードを捨てる
     pub fn drop_peer(&self, peer: String) {
         self.state.lock().unwrap().assembling.remove(&peer);
@@ -216,7 +232,12 @@ impl State {
         };
         self.assembling.remove(peer);
         let (card, public_key) = card::decode(&bytes).map_err(|_| EngineError::InvalidCard)?;
-        let is_new = self.store.record_encounter(&public_key, &card, now_secs)?;
+        let is_new = self.store.record_encounter(
+            &public_key,
+            &card,
+            ingredient::pick_ingredient(),
+            now_secs,
+        )?;
         Ok(Some(Received {
             name: card.name,
             message: card.message,
@@ -592,6 +613,40 @@ mod tests {
         send(&a, &b, 1000).unwrap();
         assert!(!send(&a, &b, 10).unwrap().is_new);
         assert_eq!(b.history().unwrap()[0].count, 1);
+    }
+
+    #[test]
+    fn new_encounter_delivers_one_ingredient_from_the_catalog() {
+        let (a, b) = (engine("あ"), engine("い"));
+        send(&a, &b, 1000).unwrap();
+        send(&a, &b, 1001).unwrap();
+        let deliveries = b.deliveries().unwrap();
+        assert_eq!(deliveries.len(), 1);
+        assert_eq!(deliveries[0].public_key, a.public_key());
+        assert_eq!(deliveries[0].received_at_secs, 1000);
+        assert!(
+            ingredient::INGREDIENTS
+                .iter()
+                .any(|(id, _)| *id == deliveries[0].ingredient)
+        );
+    }
+
+    #[test]
+    fn game_state_survives_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir
+            .path()
+            .join("surechigai.db")
+            .to_str()
+            .unwrap()
+            .to_string();
+        let key = generate_secret_key();
+        let e = Engine::new(key.clone(), Some(path.clone())).unwrap();
+        assert_eq!(e.load_game().unwrap(), None);
+        e.save_game("{}".into()).unwrap();
+        drop(e);
+        let e = Engine::new(key, Some(path)).unwrap();
+        assert_eq!(e.load_game().unwrap().as_deref(), Some("{}"));
     }
 
     #[test]
