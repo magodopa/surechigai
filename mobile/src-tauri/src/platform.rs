@@ -66,6 +66,23 @@ pub mod android {
             .build()
     }
 
+    /// SurechigaiPlugin の startExchange などの返事。動いていない理由のコードで、問題がなければ null
+    /// (null は JSON のキーごと消えるので、なくても None にする)
+    #[derive(Deserialize)]
+    struct Exchange {
+        problem: Option<String>,
+    }
+
+    /// startExchange / stopExchange / exchangeStatus / resumeExchange を呼び、問題のコードを返す。
+    /// startExchange は権限のダイアログの応答を待つ
+    pub fn exchange(app: &AppHandle, command: &str) -> Result<Option<String>, String> {
+        app.state::<Plugin>()
+            .0
+            .run_mobile_plugin::<Exchange>(command, serde_json::json!({}))
+            .map(|e| e.problem)
+            .map_err(|e| e.to_string())
+    }
+
     pub fn call(app: &AppHandle, command: &str) -> Result<Arc<Engine>, StartupError> {
         let reply: Reply = app
             .state::<Plugin>()
@@ -86,7 +103,13 @@ pub mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::plugin;
+pub use android::{exchange, plugin};
+
+/// 交換サービスは Android だけ
+#[cfg(not(target_os = "android"))]
+pub fn exchange(_app: &AppHandle, _command: &str) -> Result<Option<String>, String> {
+    Err("Android 専用".into())
+}
 
 #[cfg(target_os = "android")]
 pub fn open_engine(app: &AppHandle) -> Result<Arc<Engine>, StartupError> {

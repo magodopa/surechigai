@@ -39,6 +39,9 @@ fn regenerate_key(app: AppHandle, state: State<AppState>) -> Result<(), String> 
         return Err("署名鍵は読めているので、作り直しません".into());
     }
     *current = Ok(platform::regenerate_key(&app).map_err(|e| e.message)?);
+    drop(current);
+    // 設定がONのままなら、起動時に開けず見送った通信を始める
+    tauri::async_runtime::spawn_blocking(move || resume_exchange(&app));
     Ok(())
 }
 
@@ -57,25 +60,50 @@ fn get_history(state: State<AppState>) -> Result<Vec<HistoryItem>, String> {
     state.with_engine(backend::history)
 }
 
-/// パソコンにはBLEの層がないので、ONにしても交換は動かない。スマホではBLEの層ができたら見直す(#7)
-const BLE_UNAVAILABLE: Option<&str> = if cfg!(desktop) {
-    Some("この環境では使えません")
-} else {
-    None
-};
-
-#[tauri::command]
-fn get_status(state: State<AppState>) -> Result<Status, String> {
-    state.with_engine(|engine| backend::status(engine, BLE_UNAVAILABLE))
+/// ONなのに交換が動いていない理由。パソコンにはBLEの層がない。iOS はまだ使えない(起動時に止まる)
+fn unavailable_reason(app: &AppHandle) -> Option<String> {
+    if cfg!(desktop) {
+        Some("この環境では使えません".into())
+    } else if cfg!(target_os = "android") {
+        match platform::exchange(app, "exchangeStatus") {
+            Ok(problem) => backend::exchange_reason(problem.as_deref()),
+            Err(e) => Some(format!("すれちがい通信の状態を読めませんでした: {e}")),
+        }
+    } else {
+        None
+    }
 }
 
-/// 保存したあとの状態を返す
 #[tauri::command]
-fn set_enabled(state: State<AppState>, on: bool) -> Result<Status, String> {
-    state.with_engine(|engine| {
-        backend::set_enabled(engine, on)?;
-        backend::status(engine, BLE_UNAVAILABLE)
-    })
+async fn get_status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, String> {
+    let reason = unavailable_reason(&app);
+    state.with_engine(|engine| backend::status(engine, reason.as_deref()))
+}
+
+/// 保存したあとの状態を返す。権限のダイアログを待つので async にして、待つ間は Engine をつかまない
+#[tauri::command]
+async fn set_enabled(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    on: bool,
+) -> Result<Status, String> {
+    state.with_engine(|engine| backend::set_enabled(engine, on))?;
+    if cfg!(target_os = "android") {
+        let command = if on { "startExchange" } else { "stopExchange" };
+        let failure = match platform::exchange(&app, command) {
+            Err(e) => Some(format!("すれちがい通信を切りかえられませんでした: {e}")),
+            Ok(Some(p)) if on && p == "PERMISSION_DENIED" => {
+                Some("Bluetoothの権限がないのでONにできません。端末の設定で許可してください".into())
+            }
+            Ok(_) => None,
+        };
+        if let Some(message) = failure {
+            // 切りかえられなかったので、設定をOFFにしておく(ONのまま動いていない状態にしない)
+            state.with_engine(|engine| backend::set_enabled(engine, false))?;
+            return Err(message);
+        }
+    }
+    get_status(app, state).await
 }
 
 #[tauri::command]
@@ -187,6 +215,21 @@ fn library_next(state: State<AppState>) -> Result<LibraryState, String> {
 #[cfg(target_os = "android")]
 surechigai_core::uniffi_reexport_scaffolding!();
 
+/// 保存した設定がONなのに動いていないとき(端末の再起動や、OS にサービスを止められたあと)、
+/// アプリを開いたら再開する。動いているかの判断はプラグインがする
+fn resume_exchange(app: &AppHandle) {
+    if !cfg!(target_os = "android") {
+        return;
+    }
+    let enabled = app
+        .state::<AppState>()
+        .with_engine(|engine| engine.enabled().map_err(backend::storage_error));
+    if enabled == Ok(true) {
+        // 失敗しても画面には get_status が理由を出すので、ここでは何もしない
+        let _ = platform::exchange(app, "resumeExchange");
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
@@ -195,6 +238,9 @@ pub fn run() {
     builder
         .setup(|app| {
             app.manage(AppState(Mutex::new(platform::open_engine(app.handle()))));
+            // プラグインの応答を待つので、画面の起動は止めない
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn_blocking(move || resume_exchange(&handle));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

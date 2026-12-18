@@ -244,8 +244,21 @@ pub struct Status {
     pub reason: Option<String>,
 }
 
-/// `unavailable` はこの環境でBLEを使えない理由(パソコンなど)。
-/// 権限の拒否・Bluetoothのオフ・広告の非対応は、あとでBLEの層から来る(#7)
+/// Android の交換サービスが返す問題のコードを、トグルの下に出す文にする。問題がなければ None
+pub fn exchange_reason(problem: Option<&str>) -> Option<String> {
+    let text = match problem? {
+        "PERMISSION_DENIED" => "Bluetoothの権限がありません。端末の設定で許可してください",
+        "BLUETOOTH_OFF" => "Bluetoothがオフです。オンにしてください",
+        "ADVERTISE_UNSUPPORTED" => "この端末はBluetoothでカードを送れません",
+        "ADVERTISE_FAILED" => "Bluetoothでカードを送り始められませんでした",
+        "SCAN_FAILED" => "Bluetoothで相手を探し始められませんでした",
+        "NOT_RUNNING" => "すれちがい通信が止まっています",
+        other => return Some(format!("すれちがい通信が動いていません({other})")),
+    };
+    Some(text.into())
+}
+
+/// `unavailable` はBLEが使えない・動いていない理由(パソコンの「使えません」、Android の exchange_reason など)
 pub fn status(engine: &Engine, unavailable: Option<&str>) -> Result<Status, String> {
     let enabled = engine.enabled().map_err(storage_error)?;
     Ok(Status {
@@ -384,6 +397,24 @@ mod tests {
             Some("理由")
         );
         assert_eq!(status(&e, None).unwrap().reason, None);
+    }
+
+    #[test]
+    fn exchange_problem_codes_become_sentences() {
+        assert_eq!(exchange_reason(None), None);
+        for code in [
+            "PERMISSION_DENIED",
+            "BLUETOOTH_OFF",
+            "ADVERTISE_UNSUPPORTED",
+            "ADVERTISE_FAILED",
+            "SCAN_FAILED",
+            "NOT_RUNNING",
+        ] {
+            let text = exchange_reason(Some(code)).unwrap();
+            assert!(!text.contains(code), "{code} が文になっていない: {text}");
+        }
+        // 知らないコードも、理由なしにはせずコードを添えて出す
+        assert!(exchange_reason(Some("NEW")).unwrap().contains("NEW"));
     }
 
     #[test]

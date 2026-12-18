@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type HistoryItem, type Profile, type StartupError, type Status } from "./api";
 
-/** 履歴を読み直す間隔。すれ違いのイベントが core から届くようになったら、それに置き換える */
+/** 履歴と通信の状態を読み直す間隔。すれ違いのイベントが core から届くようになったら、それに置き換える */
 const POLL_MS = 5_000;
 
 /** ゲートで最後に出迎えた時刻(UNIX 秒)。これより後にすれ違った人が「まだ出迎えていない人」になる */
@@ -20,6 +20,8 @@ export function useSurechigai() {
   const [profile, setProfile] = useState<Profile>();
   const [history, setHistory] = useState<HistoryItem[]>();
   const [welcomedAt, setWelcomedAt] = useState(readWelcomedAt);
+  /** ON/OFF の操作の前後で増える。それをまたいだ status の読み込みは捨てる */
+  const statusEpoch = useRef(0);
 
   useEffect(() => {
     let alive = true;
@@ -28,8 +30,13 @@ export function useSurechigai() {
       (p) => alive && setProfile(p),
       () => alive && setProfile({ name: "", message: "" }), // 起動時のエラーは startupError で出す
     );
-    api.getStatus().then((st) => alive && setStatus(st), () => {});
-    const load = () => api.getHistory().then((h) => alive && setHistory(h), () => {});
+    // 通信の状態は、Bluetooth を切ったときや通知から止めたときに変わる。履歴と同じ間隔で読み直す
+    const load = () => {
+      const epoch = statusEpoch.current;
+      // ON/OFF の操作をまたいだ読み込みは、古い結果なので捨てる
+      api.getStatus().then((st) => alive && epoch === statusEpoch.current && setStatus(st), () => {});
+      api.getHistory().then((h) => alive && setHistory(h), () => {});
+    };
     load();
     const timer = setInterval(load, POLL_MS);
     return () => {
@@ -50,10 +57,13 @@ export function useSurechigai() {
 
   /** すれ違い通信を切りかえる。失敗したら、画面に出せる日本語の文を返す */
   const setEnabled = useCallback(async (on: boolean): Promise<string | undefined> => {
+    statusEpoch.current++;
     try {
       setStatus(await api.setEnabled(on));
     } catch (e) {
       return String(e);
+    } finally {
+      statusEpoch.current++;
     }
   }, []);
 
