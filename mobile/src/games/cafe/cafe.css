@@ -16,6 +16,7 @@
 
   /* カウンターの天板の高さ。人や料理はここに乗せる */
   --cafe-counter-top: 164px;
+  --cafe-scene-height: 232px;
 
   display: flex;
   flex-direction: column;
@@ -67,8 +68,9 @@
 
 .cafe-scene {
   position: relative;
+  isolation: isolate;
   flex: none;
-  height: 232px;
+  height: var(--cafe-scene-height);
   overflow: hidden;
   background: var(--cafe-wall);
 }
@@ -97,6 +99,7 @@
 
 .cafe-money {
   position: absolute;
+  z-index: 2;
   top: 12px;
   left: 12px;
   display: flex;
