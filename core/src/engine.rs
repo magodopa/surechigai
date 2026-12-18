@@ -8,6 +8,8 @@ use crate::chunk::{self, Reassembler};
 
 /// 同じ相手を「新しいすれ違い」として扱い直すまでの秒数
 pub const REENCOUNTER_SECS: u64 = 6 * 60 * 60;
+/// 最後の断片からこの秒数以上たった未完成のカードは捨てる
+pub const INCOMPLETE_CARD_TIMEOUT_SECS: u64 = 30;
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum EngineError {
@@ -45,9 +47,14 @@ pub struct Engine {
 struct State {
     key: SigningKey,
     profile: Option<Card>,
-    // ponytail: 完了しない相手の分は残る。長時間動かすなら古いものを捨てる
-    assembling: HashMap<String, Reassembler>,
+    assembling: HashMap<String, Assembly>,
     last_seen: HashMap<[u8; 32], u64>,
+}
+
+/// 組み立て中のカード。last_chunk_secs は最後に断片を受け取った時刻
+struct Assembly {
+    reassembler: Reassembler,
+    last_chunk_secs: u64,
 }
 
 /// 端末の秘密鍵(32バイト)を新規生成する。呼び出し側が安全に保管する
@@ -106,6 +113,11 @@ impl Engine {
         Ok(())
     }
 
+    /// 切断した相手の未完成のカードを捨てる
+    pub fn drop_peer(&self, peer: String) {
+        self.state.lock().unwrap().assembling.remove(&peer);
+    }
+
     /// 自分のカードを MTU 以内の断片にして返す
     pub fn outgoing_chunks(&self, mtu: u32) -> Result<Vec<Vec<u8>>, EngineError> {
         let mtu = usize::try_from(mtu).map_err(|_| EngineError::InvalidChunk)?;
@@ -125,7 +137,18 @@ impl Engine {
         now_secs: u64,
     ) -> Result<Option<Received>, EngineError> {
         let mut s = self.state.lock().unwrap();
-        let pushed = s.assembling.entry(peer.clone()).or_default().push(&chunk);
+        // 時計が戻っても残り続けないよう abs_diff で比べる
+        s.assembling
+            .retain(|_, a| now_secs.abs_diff(a.last_chunk_secs) < INCOMPLETE_CARD_TIMEOUT_SECS);
+        let assembly = s
+            .assembling
+            .entry(peer.clone())
+            .or_insert_with(|| Assembly {
+                reassembler: Reassembler::new(),
+                last_chunk_secs: now_secs,
+            });
+        assembly.last_chunk_secs = now_secs;
+        let pushed = assembly.reassembler.push(&chunk);
         let bytes = match pushed {
             Ok(None) => return Ok(None),
             Ok(Some(bytes)) => bytes,
@@ -174,6 +197,13 @@ mod tests {
         let len = card::encode(&card_with(probe), key).len();
         assert_eq!(card::encode(&card_with(probe + 1), key).len(), len + 1);
         probe + chunk::MAX_DATA_LEN - len
+    }
+
+    fn feed_all(e: &Engine, peer: &str, chunks: Vec<Vec<u8>>, now: u64) -> Option<Received> {
+        chunks
+            .into_iter()
+            .filter_map(|c| e.receive_chunk(peer.into(), c, now).unwrap())
+            .next()
     }
 
     /// a の全断片を b に流し、完成した結果を返す
@@ -320,5 +350,51 @@ mod tests {
             a.outgoing_chunks(chunk::HEADER_LEN as u32 + 1),
             Err(EngineError::CardTooLarge)
         ));
+    }
+
+    #[test]
+    fn drop_peer_discards_partial_card() {
+        let (a, b) = (engine("あ"), engine("い"));
+        let mut chunks = a.outgoing_chunks(100).unwrap();
+        let last = chunks.pop().unwrap();
+        for c in chunks.clone() {
+            assert!(b.receive_chunk("p".into(), c, 0).unwrap().is_none());
+        }
+        b.drop_peer("p".into());
+        assert!(
+            b.receive_chunk("p".into(), last.clone(), 0)
+                .unwrap()
+                .is_none()
+        );
+        b.drop_peer("p".into());
+        chunks.push(last);
+        assert!(feed_all(&b, "p", chunks, 0).is_some());
+    }
+
+    #[test]
+    fn incomplete_card_expires_after_30_secs_from_last_chunk() {
+        let (a, b) = (engine("あ"), engine("い"));
+        let all = a.outgoing_chunks(100).unwrap();
+        let (last, rest) = all.split_last().unwrap();
+        for (peer, wait, completes) in [("x", 29, true), ("y", 30, false)] {
+            feed_all(&b, peer, rest.to_vec(), 100);
+            let got = b
+                .receive_chunk(peer.into(), last.clone(), 100 + wait)
+                .unwrap();
+            assert_eq!(got.is_some(), completes);
+        }
+    }
+
+    #[test]
+    fn incomplete_card_expires_when_clock_goes_back() {
+        let (a, b) = (engine("あ"), engine("い"));
+        let all = a.outgoing_chunks(100).unwrap();
+        let (last, rest) = all.split_last().unwrap();
+        feed_all(&b, "p", rest.to_vec(), 1000);
+        assert!(
+            b.receive_chunk("p".into(), last.clone(), 1000 - 30)
+                .unwrap()
+                .is_none()
+        );
     }
 }
