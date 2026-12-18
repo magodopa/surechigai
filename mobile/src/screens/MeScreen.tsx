@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MAX_MESSAGE_CHARS, MAX_NAME_CHARS, type Profile } from "../api";
+import { MAX_MESSAGE_CHARS, MAX_NAME_CHARS, type Profile, type Status } from "../api";
 import { charCount } from "../format";
 import { Avatar } from "../pixel/Avatar";
 
@@ -9,14 +9,19 @@ export const MY_AVATAR_KEY = "me";
 
 interface Props {
   profile: Profile;
+  /** すれ違い通信の ON/OFF。読み込み中は undefined */
+  status: Status | undefined;
   /** 失敗したら画面に出せる日本語の文を返す */
   onSave: (p: Profile) => Promise<string | undefined>;
+  /** 失敗したら画面に出せる日本語の文を返す */
+  onToggle: (on: boolean) => Promise<string | undefined>;
 }
 
-export function MeScreen({ profile, onSave }: Props) {
+export function MeScreen({ profile, status, onSave, onToggle }: Props) {
   const [name, setName] = useState(profile.name);
   const [message, setMessage] = useState(profile.message);
-  const [status, setStatus] = useState<string>();
+  const [saveStatus, setSaveStatus] = useState<string>();
+  const [toggleError, setToggleError] = useState<string>();
   const nameLen = charCount(name);
   const messageLen = charCount(message);
   const tooLong = nameLen > MAX_NAME_CHARS || messageLen > MAX_MESSAGE_CHARS;
@@ -33,14 +38,14 @@ export function MeScreen({ profile, onSave }: Props) {
         onSubmit={async (e) => {
           e.preventDefault();
           const error = await onSave({ name, message });
-          setStatus(error ?? "保存しました");
+          setSaveStatus(error ?? "保存しました");
         }}
       >
         <label>
           <span className="field-label">
             なまえ <span className={nameLen > MAX_NAME_CHARS ? "over" : ""}>{nameLen}/{MAX_NAME_CHARS}</span>
           </span>
-          <input value={name} onChange={(e) => (setName(e.target.value), setStatus(undefined))} placeholder="ニックネーム" />
+          <input value={name} onChange={(e) => (setName(e.target.value), setSaveStatus(undefined))} placeholder="ニックネーム" />
         </label>
         <label>
           <span className="field-label">
@@ -49,7 +54,7 @@ export function MeScreen({ profile, onSave }: Props) {
           <textarea
             value={message}
             rows={3}
-            onChange={(e) => (setMessage(e.target.value), setStatus(undefined))}
+            onChange={(e) => (setMessage(e.target.value), setSaveStatus(undefined))}
             placeholder="すれちがった人へのあいさつ"
           />
         </label>
@@ -57,9 +62,24 @@ export function MeScreen({ profile, onSave }: Props) {
           保存する
         </button>
         <p className="status" role="status">
-          {status}
+          {saveStatus}
         </p>
       </form>
+      <div className="me-form">
+        <label className="switch-row">
+          すれ違い通信
+          <input
+            type="checkbox"
+            // 名前が空でも OFF にはできるようにする(ON のまま閉じ込められないように)
+            disabled={!status || (!status.enabled && profile.name.trim() === "")}
+            checked={status?.enabled ?? false}
+            onChange={async (e) => setToggleError(await onToggle(e.target.checked))}
+          />
+        </label>
+        <p className="status" role="status">
+          {toggleError ?? status?.reason}
+        </p>
+      </div>
     </section>
   );
 }
