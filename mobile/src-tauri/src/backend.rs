@@ -34,33 +34,91 @@ pub struct HistoryItem {
     pub count: u64,
 }
 
-/// データフォルダの署名鍵と DB で Engine を開く。失敗は画面に出す日本語の文にする
-pub fn open_engine(data_dir: &Path) -> Result<Engine, String> {
-    fs::create_dir_all(data_dir).map_err(|e| format!("データフォルダを作れませんでした: {e}"))?;
+/// Engine を開けなかった理由。画面に出す日本語の文を持つ
+#[derive(Serialize, Clone, Debug)]
+pub struct StartupError {
+    pub message: String,
+    /// 署名鍵が読めないせいで開けないとき true。作り直せば開ける
+    pub key_unreadable: bool,
+}
+
+impl StartupError {
+    pub fn new(message: String) -> Self {
+        Self {
+            message,
+            key_unreadable: false,
+        }
+    }
+
+    fn key_unreadable(message: String) -> Self {
+        Self {
+            message,
+            key_unreadable: true,
+        }
+    }
+}
+
+/// データフォルダの署名鍵と DB で Engine を開く
+pub fn open_engine(data_dir: &Path) -> Result<Engine, StartupError> {
+    fs::create_dir_all(data_dir)
+        .map_err(|e| StartupError::new(format!("データフォルダを作れませんでした: {e}")))?;
     let key = load_or_create_key(&data_dir.join(KEY_FILE))?;
+    open_with_key(data_dir, key)
+}
+
+/// 読めない署名鍵を新しいものに替えて開く。
+/// 一時的に読めないだけかもしれないので、古い鍵は消さずに残す。
+/// 前に退避した鍵を上書きしないよう、退避先の名前に時刻を付ける
+pub fn regenerate_key(data_dir: &Path) -> Result<Engine, StartupError> {
+    let key_path = data_dir.join(KEY_FILE);
+    // 作り直しに失敗してすぐやり直しても重ならないよう、ナノ秒まで付ける
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let backup = data_dir.join(format!("{KEY_FILE}.old-{nanos}"));
+    match fs::rename(&key_path, backup) {
+        Err(e) if e.kind() != ErrorKind::NotFound => {
+            return Err(StartupError::new(format!(
+                "古い署名鍵を退避できませんでした: {e}"
+            )));
+        }
+        _ => {}
+    }
+    let key = generate_secret_key();
+    fs::write(&key_path, &key)
+        .map_err(|e| StartupError::new(format!("署名鍵を保存できませんでした: {e}")))?;
+    open_with_key(data_dir, key)
+}
+
+fn open_with_key(data_dir: &Path, key: Vec<u8>) -> Result<Engine, StartupError> {
     let db_path = data_dir.join(DB_FILE).to_string_lossy().into_owned();
     let engine = Engine::new(key, Some(db_path)).map_err(|e| match e {
-        EngineError::InvalidKey => format!("署名鍵({KEY_FILE})が32バイトではありません"),
-        e => format!("保存先を開けませんでした: {e}"),
+        EngineError::InvalidKey => {
+            StartupError::key_unreadable(format!("署名鍵({KEY_FILE})が32バイトではありません"))
+        }
+        e => StartupError::new(format!("保存先を開けませんでした: {e}")),
     })?;
     if cfg!(debug_assertions) {
         add_samples_if_empty(&engine, now_secs())
-            .map_err(|e| format!("見本を作れませんでした: {e}"))?;
+            .map_err(|e| StartupError::new(format!("見本を作れませんでした: {e}")))?;
     }
     Ok(engine)
 }
 
 /// ponytail: 鍵は暗号化しない平文のファイル。パソコン(開発用)でだけ使い、
 /// スマホでは各 OS の安全な保管場所(Keychain / Keystore)を使う予定
-fn load_or_create_key(path: &Path) -> Result<Vec<u8>, String> {
+fn load_or_create_key(path: &Path) -> Result<Vec<u8>, StartupError> {
     match fs::read(path) {
         Ok(key) => Ok(key),
         Err(e) if e.kind() == ErrorKind::NotFound => {
             let key = generate_secret_key();
-            fs::write(path, &key).map_err(|e| format!("署名鍵を保存できませんでした: {e}"))?;
+            fs::write(path, &key)
+                .map_err(|e| StartupError::new(format!("署名鍵を保存できませんでした: {e}")))?;
             Ok(key)
         }
-        Err(e) => Err(format!("署名鍵を読めませんでした: {e}")),
+        Err(e) => Err(StartupError::key_unreadable(format!(
+            "署名鍵を読めませんでした: {e}"
+        ))),
     }
 }
 
@@ -101,6 +159,9 @@ pub fn profile(engine: &Engine) -> Result<Profile, String> {
 
 /// アイコンは画面から編集しないので、保存済みのものを引き継ぐ
 pub fn save_profile(engine: &Engine, name: String, message: String) -> Result<(), String> {
+    if name.trim().is_empty() && engine.enabled().map_err(storage_error)? {
+        return Err("ONの間は名前を空にできません".into());
+    }
     let icon = engine
         .profile()
         .map_err(storage_error)?
@@ -126,6 +187,33 @@ pub fn history(engine: &Engine) -> Result<Vec<HistoryItem>, String> {
             count: e.count,
         })
         .collect())
+}
+
+#[derive(Serialize)]
+pub struct Status {
+    /// 保存してあるONかOFFかの設定
+    pub enabled: bool,
+    /// ONなのに交換が動いていない理由(トグルの下に出す)
+    pub reason: Option<String>,
+}
+
+/// `unavailable` はこの環境でBLEを使えない理由(パソコンなど)。
+/// 権限の拒否・Bluetoothのオフ・広告の非対応は、あとでBLEの層から来る(#7)
+pub fn status(engine: &Engine, unavailable: Option<&str>) -> Result<Status, String> {
+    let enabled = engine.enabled().map_err(storage_error)?;
+    Ok(Status {
+        enabled,
+        reason: unavailable.filter(|_| enabled).map(String::from),
+    })
+}
+
+pub fn set_enabled(engine: &Engine, on: bool) -> Result<(), String> {
+    if on && profile(engine)?.name.trim().is_empty() {
+        return Err("名前を入れてからONにしてください".into());
+    }
+    engine
+        .set_enabled(on)
+        .map_err(|e| format!("保存できませんでした: {e}"))
 }
 
 fn storage_error(e: EngineError) -> String {
@@ -154,8 +242,28 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(KEY_FILE), [1, 2, 3]).unwrap();
         let err = open_engine(dir.path()).err().unwrap();
-        assert!(err.contains("32バイト"));
+        assert!(err.message.contains("32バイト"));
+        assert!(err.key_unreadable);
         assert_eq!(fs::read(dir.path().join(KEY_FILE)).unwrap(), [1, 2, 3]);
+    }
+
+    #[test]
+    fn regenerate_keeps_old_key_and_new_key_is_reused() {
+        let dir = tempfile::tempdir().unwrap();
+        let key_path = dir.path().join(KEY_FILE);
+        fs::write(&key_path, [1, 2, 3]).unwrap();
+        regenerate_key(dir.path()).unwrap();
+        let backups: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.to_string_lossy().contains("secret.key.old-"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read(&backups[0]).unwrap(), [1, 2, 3]);
+        let new_key = fs::read(&key_path).unwrap();
+        assert_eq!(new_key.len(), 32);
+        open_engine(dir.path()).unwrap();
+        assert_eq!(fs::read(&key_path).unwrap(), new_key);
     }
 
     #[test]
@@ -182,6 +290,45 @@ mod tests {
         assert_eq!(
             save_profile(&e, String::new(), "い".repeat(141)),
             Err("ひとことは140文字までです".into())
+        );
+        assert_eq!(profile(&e).unwrap().name, "あ");
+    }
+
+    #[test]
+    fn cannot_turn_on_without_a_name() {
+        let e = memory_engine();
+        let err = Err("名前を入れてからONにしてください".to_string());
+        assert_eq!(set_enabled(&e, true), err);
+        save_profile(&e, "  ".into(), String::new()).unwrap();
+        assert_eq!(set_enabled(&e, true), err);
+        save_profile(&e, "あ".into(), String::new()).unwrap();
+        set_enabled(&e, true).unwrap();
+        assert!(status(&e, None).unwrap().enabled);
+    }
+
+    #[test]
+    fn status_reason_appears_only_when_on() {
+        let e = memory_engine();
+        save_profile(&e, "あ".into(), String::new()).unwrap();
+        assert_eq!(status(&e, Some("理由")).unwrap().reason, None);
+        set_enabled(&e, true).unwrap();
+        assert_eq!(
+            status(&e, Some("理由")).unwrap().reason.as_deref(),
+            Some("理由")
+        );
+        assert_eq!(status(&e, None).unwrap().reason, None);
+    }
+
+    #[test]
+    fn empty_name_is_rejected_only_while_on() {
+        let e = memory_engine();
+        save_profile(&e, "あ".into(), String::new()).unwrap();
+        save_profile(&e, String::new(), String::new()).unwrap();
+        save_profile(&e, "あ".into(), String::new()).unwrap();
+        set_enabled(&e, true).unwrap();
+        assert_eq!(
+            save_profile(&e, " ".into(), String::new()),
+            Err("ONの間は名前を空にできません".into())
         );
         assert_eq!(profile(&e).unwrap().name, "あ");
     }
