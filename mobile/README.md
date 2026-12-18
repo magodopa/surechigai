@@ -27,3 +27,13 @@ bun tauri android build --debug --apk --target aarch64   # 実機用の APK を�
 ```
 
 エミュレーター用の APK は `--target x86_64` で作る。署名鍵は Android Keystore の鍵で暗号化し、バックアップに入らない場所に保存する(`ble/android`)。
+
+### エミュレーターで交換を試す
+
+画面を閉じても通信を続けるため、「すれ違い通信」を ON にするとフォアグラウンドサービス(通知付き)が動く。権限のダイアログは Bluetooth と通知の2つ。
+
+- 2台のエミュレーター(Android 16、emulator 36.2)は、仮想 Bluetooth(netsim)でつながり、そのまま交換できる。`adb -s emulator-5554` のように台を指定する(USB の実機が同時につながっていると指定が要る)
+- Bluetooth の切り替え: `adb -s <台> shell cmd bluetooth_manager disable` / `enable`(切ると「Bluetoothがオフです」と出て、入れると再開する)
+- 通知の「停止」で止めると、設定も OFF になり、開き直しても勝手に ON に戻らない
+- 画面を起動せずに権限を戻すには `adb shell pm revoke / grant dev.surechigai.app android.permission.BLUETOOTH_SCAN`(`BLUETOOTH_ADVERTISE`、`BLUETOOTH_CONNECT`、`POST_NOTIFICATIONS` も同様)
+- `adb shell input text` では日本語を打てない。名前やひとことは、WebView のデバッグ(`adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`)から `window.__TAURI_INTERNALS__.invoke("save_profile", { name, message })` で入れられる
