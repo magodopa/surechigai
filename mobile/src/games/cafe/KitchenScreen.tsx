@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Delivery } from "../../api";
 import { displayName } from "../../format";
 import { Sprite } from "../../pixel/Sprite";
 import { CafeScene } from "./CafeScene";
 import { INGREDIENTS } from "./catalog";
+import { COOKING_MS, CookingPot, RevealedDish } from "./CookingShow";
 import { groupByIngredient } from "./groups";
 import { IngredientTag } from "./IngredientTag";
-import { cook, pantry } from "./kitchen";
+import { cook, pantry, qualityOf } from "./kitchen";
+import { prefersReducedMotion } from "./motion";
 import { SERVINGS } from "./sales";
-import { COIN, dishSprite, INGREDIENT_SPRITES, STEAM } from "./sprites";
+import { COIN, INGREDIENT_SPRITES } from "./sprites";
 import type { Dish, GameState } from "./state";
 
 const POT_SIZE = 3;
@@ -26,7 +28,14 @@ interface Props {
 export function KitchenScreen({ state, deliveries, onChange, onSales }: Props) {
   const [selected, setSelected] = useState<Delivery[]>([]);
   const [cooked, setCooked] = useState<Cooked | null>(null);
+  const [isCooking, setIsCooking] = useState(false);
   const [reason, setReason] = useState("");
+
+  useEffect(() => {
+    if (!isCooking || !cooked) return;
+    const timer = setTimeout(() => setIsCooking(false), COOKING_MS[qualityOf(cooked.dish)]);
+    return () => clearTimeout(timer);
+  }, [isCooking, cooked]);
 
   const items = pantry(state, deliveries);
   const isSelected = (delivery: Delivery) => selected.some((s) => s.id === delivery.id);
@@ -51,8 +60,29 @@ export function KitchenScreen({ state, deliveries, onChange, onSales }: Props) {
     }
     onChange(result.state);
     setCooked({ dish: result.dish, discovered: result.discovered, used: selected });
+    setIsCooking(!prefersReducedMotion());
     setSelected([]);
   };
+
+  if (cooked && isCooking) {
+    return (
+      <>
+        <CafeScene label="なべで料理を作っている" money={state.money}>
+          <div className="cafe-window" />
+          <CookingPot quality={qualityOf(cooked.dish)} ingredients={cooked.used.map((d) => d.ingredient)} />
+        </CafeScene>
+        <div className="cafe-panel">
+          <h2 className="cafe-title">料理しています</h2>
+          <p className="cafe-sub">何ができるかは、できあがってのお楽しみです</p>
+          <div className="cafe-actions">
+            <button className="px-button" onClick={() => setIsCooking(false)}>
+              とばす
+            </button>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   const sceneLabel = cooked
     ? `カウンターに、できたての${cooked.dish.name}が置いてある`
@@ -64,16 +94,15 @@ export function KitchenScreen({ state, deliveries, onChange, onSales }: Props) {
     <>
       <CafeScene label={sceneLabel} money={state.money}>
         <div className="cafe-window" />
-        <div className="cafe-counter-items">
-          {cooked ? (
-            <div className="cafe-dish">
-              <Sprite {...STEAM} scale={6} className="cafe-steam" />
-              <Sprite {...dishSprite(cooked.dish.category)} scale={6} />
-            </div>
-          ) : (
-            selected.map((s) => <Sprite key={s.id} {...INGREDIENT_SPRITES[s.ingredient]} scale={3} />)
-          )}
-        </div>
+        {cooked ? (
+          <RevealedDish dish={cooked.dish} />
+        ) : (
+          <div className="cafe-counter-items">
+            {selected.map((s) => (
+              <Sprite key={s.id} {...INGREDIENT_SPRITES[s.ingredient]} scale={3} />
+            ))}
+          </div>
+        )}
       </CafeScene>
 
       <div className="cafe-panel">

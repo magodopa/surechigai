@@ -111,3 +111,34 @@ export const PLATE: SpriteArt = {
 
 /** ふしぎな料理は種類がないので、皿に盛る */
 export const dishSprite = (category: Category | null): SpriteArt => (category === "drink" ? CUP : PLATE);
+
+const POT_PALETTE: Palette = { o: INK, p: "#C46F5F", h: "#E0988A", s: "#A4574A", k: "#B9845A" };
+
+export const LID: SpriteArt = {
+  bitmap: ["........oooo........", "........okko........", "....oooooooooooo....", "..oohhpppppppppsoo..", ".oooooooooooooooooo."],
+  palette: POT_PALETTE,
+};
+
+export const POT: SpriteArt = {
+  bitmap: [
+    "..ohhppppppppppsso..",
+    "ooohpppppppppppssooo",
+    "o.ohpppppppppppsso.o",
+    "ooohpppppppppppssooo",
+    "..oppppppppppppsso..",
+    "..opppppppppppssso..",
+    "..osssssssssssssso..",
+    "...oooooooooooooo...",
+  ],
+  palette: POT_PALETTE,
+};
+
+export const SMOKE: SpriteArt = {
+  bitmap: ["...ss....", ".ssllss..", "sllllllss", "sllllllls", ".sslllss.", "...sss..."],
+  palette: { s: "#8F879A", l: "#B9B2BF" },
+};
+
+export const SPARKLE: SpriteArt = {
+  bitmap: ["..y..", "..y..", "yywyy", "..y..", "..y.."],
+  palette: { y: "#FFF4B0", w: "#FFFFFF" },
+};
