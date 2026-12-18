@@ -149,7 +149,7 @@ fn add_samples_if_empty(engine: &Engine, now: u64) -> Result<(), EngineError> {
     Ok(())
 }
 
-fn now_secs() -> u64 {
+pub fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs())
@@ -263,7 +263,7 @@ pub fn set_enabled(engine: &Engine, on: bool) -> Result<(), String> {
         .map_err(|e| format!("保存できませんでした: {e}"))
 }
 
-fn storage_error(e: EngineError) -> String {
+pub fn storage_error(e: EngineError) -> String {
     format!("読み込めませんでした: {e}")
 }
 
