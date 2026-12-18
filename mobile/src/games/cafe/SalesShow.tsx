@@ -1,6 +1,6 @@
 import "./sales-show.css";
 import { useEffect, useState } from "react";
-import { avatarFor } from "../../pixel/avatarSprite";
+import { Avatar } from "../../pixel/Avatar";
 import { TREE } from "../../pixel/scene";
 import { Sprite } from "../../pixel/Sprite";
 import type { Order, Receipt } from "./sales";
@@ -39,7 +39,7 @@ export function SalesShow({ receipt, startMoney, onFinish }: Props) {
             <Sprite {...HILL} scale={4} className="cafe-hill__slope" />
             <Sprite bitmap={TREE} palette={HILL_TREE_PALETTE} scale={4} className="cafe-hill__tree" />
             <Sprite {...CAFE_BUILDING} scale={4} className="cafe-hill__building" />
-            {receipt.helper && <Sprite {...avatarFor(receipt.helper.id)} scale={2} className="cafe-hill__helper" />}
+            {receipt.helper && <Avatar publicKey={receipt.helper.id} scale={1} className="cafe-hill__helper" />}
             <Visit key={served} order={orders[served]} />
           </div>
         </div>
@@ -73,7 +73,7 @@ export function SalesShow({ receipt, startMoney, onFinish }: Props) {
 function Visit({ order }: { order: Order }) {
   return (
     <>
-      <Sprite {...avatarFor(order.customer.id)} scale={2} className="cafe-hill__customer" />
+      <Avatar publicKey={order.customer.id} scale={1} className="cafe-hill__customer" />
       <div className="cafe-hill__bubble">
         {order.dishes.map((dish) => (
           <Sprite key={dish.id} {...dishSprite(dish.category)} scale={2} />

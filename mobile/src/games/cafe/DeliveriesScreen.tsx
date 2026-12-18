@@ -1,6 +1,6 @@
 import type { Delivery } from "../../api";
 import { displayName } from "../../format";
-import { avatarFor } from "../../pixel/avatarSprite";
+import { Avatar } from "../../pixel/Avatar";
 import { Sprite } from "../../pixel/Sprite";
 import { CafeScene } from "./CafeScene";
 import { groupByPerson } from "./groups";
@@ -41,7 +41,7 @@ export function DeliveriesScreen({ money, items, onKitchen }: Props) {
         <div className="cafe-visitors">
           {visitors.map((person) => (
             <div key={person.fromId} className="cafe-visitor">
-              <Sprite {...avatarFor(person.fromId)} scale={3} />
+              <Avatar publicKey={person.fromId} scale={2} crop="bust" />
               <Sprite {...PARCEL} scale={3} className="cafe-visitor__parcel" />
             </div>
           ))}
@@ -58,7 +58,7 @@ export function DeliveriesScreen({ money, items, onKitchen }: Props) {
           <ul className="cafe-list">
             {people.map((person) => (
               <li key={person.fromId} className="cafe-person">
-                <Sprite {...avatarFor(person.fromId)} scale={3} />
+                <Avatar publicKey={person.fromId} scale={2} crop="bust" />
                 <div className="cafe-person__body">
                   <span className="cafe-person__name">{displayName(person.name)}</span>
                   <div className="cafe-tags">

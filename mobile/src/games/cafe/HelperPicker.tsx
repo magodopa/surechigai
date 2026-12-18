@@ -1,6 +1,5 @@
 import { displayName } from "../../format";
-import { avatarFor } from "../../pixel/avatarSprite";
-import { Sprite } from "../../pixel/Sprite";
+import { Avatar } from "../../pixel/Avatar";
 import type { Helper } from "./helpers";
 
 interface Props {
@@ -24,7 +23,7 @@ export function HelperPicker({ helpers, selected, onSelect }: Props) {
               aria-pressed={isSelected}
               onClick={() => onSelect(isSelected ? null : helper)}
             >
-              <Sprite {...avatarFor(helper.id)} scale={2} />
+              <Avatar publicKey={helper.id} scale={2} crop="bust" />
               <span className="cafe-helper__name">{displayName(helper.name)}</span>
               <span>+{helper.extraCustomers}人</span>
             </button>
