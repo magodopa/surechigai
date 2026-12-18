@@ -142,3 +142,63 @@ export const SPARKLE: SpriteArt = {
   bitmap: ["..y..", "..y..", "yywyy", "..y..", "..y.."],
   palette: { y: "#FFF4B0", w: "#FFFFFF" },
 };
+
+export const CAFE_BUILDING: SpriteArt = {
+  bitmap: [
+    "........................oooo......",
+    "........................obbo......",
+    "........................obbo......",
+    ".......ooooooooooooooooooooo......",
+    "......orrrrrrrrrrrrrrrrrrrro......",
+    ".....orrrdrrrdrrrdrrrdrrrdrro.....",
+    "....orrrrrrrrrrrrrrrrrrrrrrrro....",
+    "...orrrdrrrdrrrdrrrdrrrdrrrdrro...",
+    "..orrrrrrrrrrrrrrrrrrrrrrrrrrrro..",
+    ".oooooooooooooooooooooooooooooooo.",
+    "...ovvvvvvvvvvvvvvvvvvvvvvvvvvo...",
+    "...owwwwwwwwwwwwwwwwwwwwwwwwwwo...",
+    "...owoooooooooooooowwwwwwwwwwwo...",
+    "...oworrccrrccrrccowwwwwwwwwwwo...",
+    "...oworrccrrccrrccowwoooooooowo...",
+    "...owoooooooooooooowwottttttowo...",
+    "...owwoyyyyoyyyyyowwwotyyyytowo...",
+    "...owwoyyyyoyyyyyowwwotyyyytowo...",
+    "...owwoyyyyoyyyyyowwwotyyyytowo...",
+    "...owwoyyyyoyyyyyowwwotyyyytowo...",
+    "...owwoyyyyoyyyyyowwwottttttowo...",
+    "...owwoyyyyoyyyyyowwwottttctowo...",
+    "...owwoooooooooooowwwottttttowo...",
+    "...owwwwwwwwwwwwwwwwwottttttowo...",
+    "...owwwwwwwwwwwwwwwwwottttttowo...",
+    "...ooooooooooooooooooottttttooo...",
+  ],
+  palette: { o: INK, r: "#B8655A", d: "#97493F", w: "#F6EEDD", v: "#E3D6BD", c: "#FFFCF6", y: "#F3DFA2", t: "#A26E4A", b: "#B9845A" },
+};
+
+export const HILL: SpriteArt = {
+  bitmap: [
+    ".......................................ooooooooooooooooooooooooooooooooooooooooooooooooooo",
+    "....................................oooppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    ".................................ooopppppppppppppppppppppppppppppppppppppppppppppppppppppp",
+    "..............................oooppppppggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "...........................oooppppppgggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "........................oooppppppggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "......................ooppppppgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "...................ooopppppggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "................ooopppppgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    ".............oooppppppgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "..........oooppppppggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    ".......oooppppppgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "oooooooppppppggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "ppppppppppgggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "pppppppggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+    "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg",
+  ],
+  palette: { o: INK, p: "#D9C7A0", g: "#9DB57F" },
+};
+
+export const HILL_TREE_PALETTE: Palette = { o: INK, g: "#7F9F6C", l: "#A3BD88", d: "#67855A", b: "#8E6042" };
