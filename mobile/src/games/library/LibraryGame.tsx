@@ -4,6 +4,7 @@ import { FoundDialog } from "./FoundDialog";
 import { StacksTab } from "./StacksTab";
 import { StatusBar } from "./StatusBar";
 import { TabBar, type Tab } from "./TabBar";
+import { ToolsTab } from "./ToolsTab";
 import { useLibrary } from "./useLibrary";
 
 /** ミニゲーム「書庫のさがしもの」。画面の切りかえだけを持ち、中身は各ファイルに分けている */
@@ -21,7 +22,10 @@ export function LibraryGame() {
           {error}
         </p>
       )}
-      <div className="library__body">{tab === "stacks" && <StacksTab state={state} actions={actions} />}</div>
+      <div className="library__body">
+        {tab === "stacks" && <StacksTab state={state} actions={actions} />}
+        {tab === "tools" && <ToolsTab state={state} actions={actions} />}
+      </div>
       <TabBar tab={tab} onChange={setTab} />
       {state.found && <FoundDialog library={state.library} onNext={actions.nextLibrary} />}
     </div>
