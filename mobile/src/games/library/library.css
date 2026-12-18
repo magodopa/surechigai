@@ -1,0 +1,29 @@
+/* ---- 書庫のさがしもの(枠だけ。各画面の見た目はそれぞれの css に置く) ---- */
+
+.library {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.library__body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden auto;
+}
+
+.library-shiori {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.library__message {
+  padding: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: center;
+}

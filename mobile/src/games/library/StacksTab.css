@@ -1,0 +1,179 @@
+.library-stacks {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--paper);
+}
+
+.library-stacks__ceiling {
+  flex: none;
+  height: 32px;
+  border-bottom: var(--px) solid var(--ink);
+  background: repeating-linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--pink) 20%, var(--white)) 0 16px,
+    var(--paper) 16px 32px
+  );
+}
+
+.library-stacks__info {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+  font-size: 14px;
+}
+
+.library-stacks__left {
+  color: var(--ink-soft);
+}
+
+.library-stacks__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+/* 棚を押すところは、画面いっぱいのこの1つだけ */
+.library-stacks__tap {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* 押すたびに棚が沈んで戻る */
+.library-stacks__tap:active {
+  transform: translateY(var(--px));
+}
+
+.library-stacks__floats {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 押した本の場所から浮かぶ。長い札が画面の端で切れないように、左右を内側へ寄せる。lane で高さをずらして、連打しても重ならないようにする */
+.library-stacks__float {
+  position: absolute;
+  left: clamp(80px, calc(28px + (var(--col) + 0.5) * (100% - 56px) / 14), calc(100% - 80px));
+  top: calc(var(--row) * 20% + var(--lane) * 28px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.library-stacks__float > span {
+  display: block;
+  padding: 0 4px;
+  border: 2px solid var(--ink);
+  color: var(--ink);
+  font-size: 16px;
+  line-height: 1.4;
+  animation: library-stacks-float 0.9s steps(6) forwards;
+}
+
+@keyframes library-stacks-float {
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-48px);
+  }
+}
+
+/* 床の色は変数にないので直書き */
+.library-stacks__floor {
+  position: relative;
+  flex: none;
+  height: 76px;
+  border-top: var(--px) solid var(--ink);
+  background: #a0612e;
+}
+
+.library-stacks__cart {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+.library-stacks__cart-count {
+  padding: 0 8px;
+  border: var(--px) solid var(--ink);
+  background: var(--yellow);
+  box-shadow: 0 var(--px) 0 var(--ink);
+  font-size: 12px;
+  animation: library-stacks-bob 0.6s steps(1) infinite;
+}
+
+@keyframes library-stacks-bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.library-stacks__cart-body {
+  position: relative;
+  display: block;
+}
+
+.library-stacks__cart-body > svg {
+  display: block;
+}
+
+/* 台車に入ったとき小さく跳ねる */
+.library-stacks__cart-body--hop {
+  animation: library-stacks-hop 0.24s steps(1);
+}
+
+@keyframes library-stacks-hop {
+  0% {
+    transform: translateY(4px);
+  }
+
+  50% {
+    transform: translateY(-4px);
+  }
+
+  100% {
+    transform: none;
+  }
+}
+
+/* 拾った本を寝かせて積む */
+.library-stacks__cart-book {
+  position: absolute;
+  width: 28px;
+  height: 10px;
+  border: 2px solid var(--ink);
+  box-shadow: inset -4px 0 0 var(--paper);
+}
+
+.library-stacks__heard {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

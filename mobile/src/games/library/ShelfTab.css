@@ -1,0 +1,184 @@
+/* 木の色は変数にないので直書き */
+.library-shelf {
+  padding: 16px;
+}
+
+.library-shelf__case {
+  border: var(--px) solid var(--ink);
+  background: #a0612e;
+}
+
+.library-shelf__top {
+  height: 16px;
+  border-bottom: var(--px) solid var(--ink);
+  background: #7a4520;
+}
+
+.library-shelf__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+}
+
+.library-shelf__row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.library-shelf__label {
+  padding: 0 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+  font-size: 14px;
+}
+
+.library-shelf__label--found {
+  background: var(--yellow);
+}
+
+.library-shelf__rail {
+  align-self: stretch;
+  min-width: 0;
+  overflow: auto hidden;
+  scroll-snap-type: x proximity;
+  scroll-padding: 0 8px;
+}
+
+.library-shelf__rail::-webkit-scrollbar {
+  height: 12px;
+}
+
+.library-shelf__rail::-webkit-scrollbar-track {
+  background: #7a4520;
+}
+
+.library-shelf__rail::-webkit-scrollbar-thumb {
+  border: 2px solid var(--ink);
+  background: var(--yellow);
+}
+
+.library-shelf__track {
+  display: flex;
+  gap: 16px;
+  width: max-content;
+  padding: 8px 8px 0;
+  border-bottom: 8px solid var(--ink);
+  background: #7a4520;
+}
+
+.library-shelf__track--found {
+  align-items: flex-end;
+  gap: 24px;
+  min-width: 100%;
+  height: 112px;
+  padding: 0 8px;
+}
+
+.library-shelf__next,
+.library-shelf__found {
+  flex: none;
+  width: 64px;
+  height: 88px;
+  scroll-snap-align: start;
+}
+
+.library-shelf__next {
+  display: grid;
+  place-items: center;
+  border: var(--px) dashed var(--ink-soft);
+  color: var(--paper);
+  font-size: 12px;
+}
+
+/* 書庫が何百こめになっても、見えていない本は描かない */
+.library-shelf__found {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  overflow: hidden;
+  border: var(--px) solid var(--ink);
+  background: var(--orange);
+  content-visibility: auto;
+  contain-intrinsic-size: 64px 88px;
+}
+
+.library-shelf__found-mark {
+  width: 20px;
+  height: 20px;
+  border: var(--px) solid var(--ink);
+  background: var(--paper);
+}
+
+.library-shelf__found-title {
+  max-width: 100%;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.library-shelf__series {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  width: 200px;
+  scroll-snap-align: start;
+}
+
+.library-shelf__tag {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 8px;
+  border: var(--px) solid var(--ink);
+  background: var(--paper);
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+.library-shelf__tag--complete {
+  background: var(--pink);
+}
+
+.library-shelf__spines {
+  display: flex;
+  align-items: flex-end;
+  height: 152px;
+}
+
+.library-shelf__spine {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 40px;
+  padding-top: 4px;
+  border: var(--px) solid var(--ink);
+  border-bottom: 0;
+}
+
+/* 持っていない巻は影だけ */
+.library-shelf__spine--empty {
+  border-style: dashed;
+  border-color: var(--ink-soft);
+  background: transparent;
+}
+
+.library-shelf__spine-title {
+  font-size: 16px;
+  line-height: 1;
+  text-orientation: upright;
+  writing-mode: vertical-rl;
+}
+
+.library-shelf__spine-number {
+  font-size: 14px;
+  line-height: 1.4;
+}

@@ -1,5 +1,5 @@
 import { displayName } from "../../format";
-import { avatarFor } from "../../pixel/avatarSprite";
+import { Avatar } from "../../pixel/Avatar";
 import { Sprite } from "../../pixel/Sprite";
 import type { Order, Receipt } from "./sales";
 import { COIN } from "./sprites";
@@ -49,7 +49,7 @@ export function SalesReceipt({ receipt, money }: { receipt: Receipt; money: numb
 export function OrderRow({ order }: { order: Order }) {
   return (
     <li className="cafe-order">
-      <Sprite {...avatarFor(order.customer.id)} scale={2} />
+      <Avatar publicKey={order.customer.id} scale={2} crop="bust" />
       <span>
         <span className="cafe-soft cafe-order__name">{displayName(order.customer.name)}</span>
         {order.dishes.map((dish) => dish.name).join("・")}

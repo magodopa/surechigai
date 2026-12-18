@@ -1,0 +1,199 @@
+/* ---- おかえり ---- */
+
+.library-away {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.library-away__head {
+  padding: 16px;
+  border-bottom: var(--px) solid var(--ink);
+  background: var(--yellow);
+}
+
+.library-away__head h2 {
+  font-size: 24px;
+  font-weight: 400;
+}
+
+.library-away__head p {
+  font-size: 14px;
+}
+
+/* 人が多いときは、ここだけがスクロールする */
+.library-away__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.library-away__body > * {
+  flex: none;
+}
+
+.library-away__total {
+  display: grid;
+  justify-items: center;
+  padding: 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+  text-align: center;
+  animation: library-away-pop 0.3s steps(3);
+}
+
+.library-away__total > p:first-child {
+  font-size: 14px;
+}
+
+.library-away__books {
+  font-size: 32px;
+  line-height: 1.4;
+}
+
+@keyframes library-away-pop {
+  from {
+    scale: 0.6;
+  }
+}
+
+.library-away__progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  font-size: 14px;
+}
+
+.library-away__progress > span {
+  white-space: nowrap;
+}
+
+.library-away__bar {
+  display: flex;
+  height: 20px;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+}
+
+.library-away__bar > span {
+  min-width: 0;
+}
+
+.library-away__rows,
+.library-away__mets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.library-away__rows {
+  padding: 4px 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--white);
+}
+
+.library-away__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: var(--px) dashed var(--ink-soft);
+}
+
+.library-away__row:last-child {
+  border-bottom: 0;
+}
+
+/* 絵の左右は透明なので、枠からはみ出させて場所を取らない */
+.library-away__face {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 56px;
+}
+
+.library-away__face svg {
+  flex: none;
+}
+
+.library-away__face--bob {
+  animation: bob 1s steps(1) infinite;
+}
+
+.library-away__row-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.library-away__row-name small {
+  flex: none;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.library-away__name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.library-away__mets {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--paper);
+}
+
+.library-away__met {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.library-away__met-text {
+  min-width: 0;
+}
+
+.library-away__line {
+  display: flex;
+}
+
+.library-away__line > span:last-child {
+  flex: none;
+}
+
+.library-away__capped {
+  padding: 8px 12px;
+  border: var(--px) solid var(--ink);
+  background: var(--yellow);
+  font-size: 14px;
+}
+
+.library-away__foot {
+  padding: 12px 16px calc(env(safe-area-inset-bottom) + 12px);
+  border-top: var(--px) solid var(--ink);
+  background: var(--white);
+}
+
+.library-away .library-away__go {
+  width: 100%;
+  min-height: 56px;
+  background: var(--yellow);
+  font-size: 18px;
+}

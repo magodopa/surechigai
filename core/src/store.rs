@@ -1,6 +1,8 @@
+use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::card::Card;
+use crate::library::game::Game;
 
 /// 同じ相手を「新しいすれ違い」として扱い直すまでの秒数
 pub const REENCOUNTER_SECS: u64 = 6 * 60 * 60;
@@ -53,7 +55,7 @@ impl Store {
             Some(path) => Connection::open(path)?,
             None => Connection::open_in_memory()?,
         };
-        // profile と settings と game_state は id = 1 の1行だけ持つ
+        // profile と settings と game_state と library_game は id = 1 の1行だけ持つ
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS profile (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -82,9 +84,41 @@ impl Store {
             CREATE TABLE IF NOT EXISTS game_state (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 json TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS library_game (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                state BLOB NOT NULL
             );",
         )?;
         Ok(Self { db })
+    }
+
+    /// 書庫のゲームの保存。まだ始めていなければ None
+    pub fn library_game(&self) -> Result<Option<Game>, StoreError> {
+        let bytes: Option<Vec<u8>> = self
+            .db
+            .query_row("SELECT state FROM library_game WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .optional()?;
+        bytes
+            .map(|bytes| {
+                ciborium::from_reader(&bytes[..])
+                    .map_err(|e| rusqlite::Error::FromSqlConversionFailure(0, Type::Blob, e.into()))
+            })
+            .transpose()
+            .map_err(StoreError)
+    }
+
+    pub fn set_library_game(&self, game: &Game) -> Result<(), StoreError> {
+        let mut bytes = vec![];
+        ciborium::into_writer(game, &mut bytes)
+            .map_err(|e| rusqlite::Error::ToSqlConversionFailure(e.into()))?;
+        self.db.execute(
+            "INSERT OR REPLACE INTO library_game (id, state) VALUES (1, ?1)",
+            [bytes],
+        )?;
+        Ok(())
     }
 
     pub fn set_profile(&self, card: &Card) -> Result<(), StoreError> {
@@ -229,6 +263,7 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::library::rules::MAX_AMOUNT;
 
     #[test]
     fn time_beyond_i64_is_an_error() {
@@ -245,6 +280,32 @@ mod tests {
         );
         assert!(store.history().unwrap().is_empty());
         assert!(store.deliveries().unwrap().is_empty());
+    }
+
+    #[test]
+    fn library_game_round_trips_at_library_700() {
+        let store = Store::open(None).unwrap();
+        assert_eq!(store.library_game().unwrap(), None);
+        let mut game = Game::new(1, &[], 0);
+        while game.library < 700 {
+            game.add_books(MAX_AMOUNT);
+            assert!(game.next_library());
+        }
+        game.add_books(MAX_AMOUNT);
+        store.set_library_game(&game).unwrap();
+        let loaded = store.library_game().unwrap().unwrap();
+        assert_eq!(loaded, game);
+        assert!(loaded.checked.is_finite() && loaded.target.is_finite());
+    }
+
+    #[test]
+    fn unreadable_library_game_is_an_error() {
+        let store = Store::open(None).unwrap();
+        store
+            .db
+            .execute("INSERT INTO library_game (id, state) VALUES (1, x'ff')", [])
+            .unwrap();
+        assert!(store.library_game().is_err());
     }
 
     #[test]
