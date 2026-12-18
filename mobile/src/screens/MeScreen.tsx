@@ -7,11 +7,12 @@ import { Avatar } from "../pixel/Avatar";
 interface Props {
   profile: Profile;
   avatar: AvatarSettings;
+  onEditAvatar: () => void;
   /** 失敗したら画面に出せる日本語の文を返す */
   onSave: (p: Profile) => Promise<string | undefined>;
 }
 
-export function MeScreen({ profile, avatar, onSave }: Props) {
+export function MeScreen({ profile, avatar, onEditAvatar, onSave }: Props) {
   const [name, setName] = useState(profile.name);
   const [message, setMessage] = useState(profile.message);
   const [status, setStatus] = useState<string>();
@@ -24,6 +25,9 @@ export function MeScreen({ profile, avatar, onSave }: Props) {
       <h1 className="screen-title">じぶん</h1>
       <div className="me-card">
         <Avatar settings={avatar} scale={2} bob />
+        <button className="px-button" onClick={onEditAvatar}>
+          アバターをつくる
+        </button>
         <p className="me-card__hint">すれちがった人には、このカードが届きます</p>
       </div>
       <form
