@@ -53,22 +53,3 @@
   flex: 1;
   min-height: 0;
 }
-
-.sample-game {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 16px;
-  height: 100%;
-  padding: 24px;
-  color: var(--white);
-  text-align: center;
-}
-
-.sample-game__title {
-  font-size: 24px;
-}
-
-.sample-game .px-button {
-  color: var(--ink);
-}
