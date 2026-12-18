@@ -14,6 +14,14 @@ describe("catalog", () => {
     expect(new Set(keys).size).toBe(RECIPES.length);
   });
 
+  test("よく届く材料は、どれも道具なしで2つ組み合わせれば料理になる", () => {
+    const simple = RECIPES.filter((recipe) => !recipe.tool && recipe.ingredients.length === 2);
+    const usable = new Set(simple.flatMap((recipe) => recipe.ingredients));
+    const common = Object.keys(INGREDIENTS).filter((id) => INGREDIENTS[id].rarity < 3);
+
+    expect(common.filter((id) => !usable.has(id))).toEqual([]);
+  });
+
   test("セットが指すレシピは、どれもある", () => {
     const recipeIds = RECIPES.map((recipe) => recipe.id);
     for (const slot of SETS.flatMap((set) => set.slots)) {
