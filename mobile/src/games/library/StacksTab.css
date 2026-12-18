@@ -102,6 +102,7 @@
 
 .library-stacks__cart {
   position: absolute;
+  z-index: 1;
   right: 12px;
   bottom: 12px;
   display: flex;
