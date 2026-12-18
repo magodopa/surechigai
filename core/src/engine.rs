@@ -1,8 +1,9 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
 use ed25519_dalek::SigningKey;
 
+use crate::ble::{BleAction, BleEvent, Link, MAX_BLE_CHUNK};
 use crate::card::{self, Card, CardError};
 use crate::chunk::{self, Reassembler};
 pub use crate::store::REENCOUNTER_SECS;
@@ -59,6 +60,7 @@ struct State {
     key: SigningKey,
     store: Store,
     assembling: HashMap<String, Assembly>,
+    links: HashMap<String, Link>,
 }
 
 /// 組み立て中のカード。last_chunk_secs は最後に断片を受け取った時刻
@@ -84,6 +86,7 @@ impl Engine {
                 key: SigningKey::from_bytes(&bytes),
                 store: Store::open(db_path.as_deref())?,
                 assembling: HashMap::new(),
+                links: HashMap::new(),
             }),
         })
     }
@@ -147,12 +150,7 @@ impl Engine {
     /// 自分のカードを MTU 以内の断片にして返す
     pub fn outgoing_chunks(&self, mtu: u32) -> Result<Vec<Vec<u8>>, EngineError> {
         let mtu = usize::try_from(mtu).map_err(|_| EngineError::InvalidChunk)?;
-        if mtu <= chunk::HEADER_LEN {
-            return Err(EngineError::InvalidChunk);
-        }
-        let s = self.state.lock().unwrap();
-        let profile = s.store.profile()?.ok_or(EngineError::NoProfile)?;
-        chunk::split(&card::encode(&profile, &s.key), mtu).map_err(|_| EngineError::CardTooLarge)
+        self.state.lock().unwrap().outgoing_chunks(mtu)
     }
 
     /// 相手(peer: 端末の識別子)から届いた断片を渡す。カードがそろい署名が通れば Some
@@ -162,30 +160,57 @@ impl Engine {
         chunk: Vec<u8>,
         now_secs: u64,
     ) -> Result<Option<Received>, EngineError> {
-        let mut s = self.state.lock().unwrap();
+        self.state
+            .lock()
+            .unwrap()
+            .receive_chunk(&peer, &chunk, now_secs)
+    }
+
+    /// BLE の出来事を受け取り、ネイティブが次にやることを返す。接続や送信の判断はここで行い、
+    /// core は BLE を操作せずタイマーも持たない。peer は central 役と peripheral 役で重ならない文字列にすること
+    pub fn on_event(&self, event: BleEvent, now_secs: u64) -> Result<Vec<BleAction>, EngineError> {
+        self.state.lock().unwrap().on_event(event, now_secs)
+    }
+}
+
+impl State {
+    fn outgoing_chunks(&self, mtu: usize) -> Result<Vec<Vec<u8>>, EngineError> {
+        if mtu <= chunk::HEADER_LEN {
+            return Err(EngineError::InvalidChunk);
+        }
+        let profile = self.store.profile()?.ok_or(EngineError::NoProfile)?;
+        chunk::split(&card::encode(&profile, &self.key), mtu).map_err(|_| EngineError::CardTooLarge)
+    }
+
+    fn receive_chunk(
+        &mut self,
+        peer: &str,
+        chunk: &[u8],
+        now_secs: u64,
+    ) -> Result<Option<Received>, EngineError> {
         // 時計が戻っても残り続けないよう abs_diff で比べる
-        s.assembling
+        self.assembling
             .retain(|_, a| now_secs.abs_diff(a.last_chunk_secs) < INCOMPLETE_CARD_TIMEOUT_SECS);
-        let assembly = s
+        let assembly = self
             .assembling
-            .entry(peer.clone())
+            .entry(peer.to_string())
             .or_insert_with(|| Assembly {
                 reassembler: Reassembler::new(),
                 last_chunk_secs: now_secs,
             });
         assembly.last_chunk_secs = now_secs;
-        let pushed = assembly.reassembler.push(&chunk);
+        let pushed = assembly.reassembler.push(chunk);
         let bytes = match pushed {
             Ok(None) => return Ok(None),
             Ok(Some(bytes)) => bytes,
             Err(_) => {
-                s.assembling.remove(&peer);
+                self.assembling.remove(peer);
                 return Err(EngineError::InvalidChunk);
             }
         };
-        s.assembling.remove(&peer);
+        self.assembling.remove(peer);
         let (card, public_key) = card::decode(&bytes).map_err(|_| EngineError::InvalidCard)?;
-        let is_new = s.store.record_encounter(&public_key, &card, now_secs)?;
+        let is_new = self.store.record_encounter(&public_key, &card, now_secs)?;
         Ok(Some(Received {
             name: card.name,
             message: card.message,
@@ -193,6 +218,124 @@ impl Engine {
             public_key: public_key.to_vec(),
             is_new,
         }))
+    }
+
+    /// 自分のカードを断片にする。送れない(プロフィール未設定、大きすぎるなど)なら None。保存の失敗だけ Err
+    fn sendable_chunks(&self, max_len: u32) -> Result<Option<VecDeque<Vec<u8>>>, EngineError> {
+        match self.outgoing_chunks(max_len.min(MAX_BLE_CHUNK) as usize) {
+            Ok(chunks) => Ok(Some(chunks.into())),
+            Err(e @ EngineError::Storage { .. }) => Err(e),
+            Err(_) => Ok(None),
+        }
+    }
+
+    fn next_chunk(&mut self, peer: &str) -> Option<Vec<u8>> {
+        self.links.get_mut(peer)?.pending.pop_front()
+    }
+
+    fn on_event(&mut self, event: BleEvent, now_secs: u64) -> Result<Vec<BleAction>, EngineError> {
+        Ok(match event {
+            BleEvent::Discovered { peer } => {
+                if self.links.contains_key(&peer) {
+                    vec![]
+                } else {
+                    let link = Link {
+                        central: true,
+                        ..Link::default()
+                    };
+                    self.links.insert(peer.clone(), link);
+                    vec![BleAction::Connect { peer }]
+                }
+            }
+            BleEvent::Connected { .. } => vec![],
+            BleEvent::ConnectFailed { peer } => {
+                self.links.remove(&peer);
+                vec![]
+            }
+            BleEvent::Ready {
+                peer,
+                max_write_len,
+            } => {
+                let Some(chunks) = self.sendable_chunks(max_write_len)? else {
+                    return Ok(vec![BleAction::Disconnect { peer }]);
+                };
+                if let Some(link) = self.links.get_mut(&peer) {
+                    link.pending = chunks;
+                }
+                let chunk = self.next_chunk(&peer);
+                chunk
+                    .map(|chunk| BleAction::Write { peer, chunk })
+                    .into_iter()
+                    .collect()
+            }
+            BleEvent::WriteDone { peer } => {
+                let Some(link) = self.links.get_mut(&peer) else {
+                    return Ok(vec![]);
+                };
+                match link.pending.pop_front() {
+                    Some(chunk) => vec![BleAction::Write { peer, chunk }],
+                    None => {
+                        link.wrote_all = true;
+                        link.done()
+                            .then_some(BleAction::Disconnect { peer })
+                            .into_iter()
+                            .collect()
+                    }
+                }
+            }
+            BleEvent::WriteFailed { peer } => vec![BleAction::Disconnect { peer }],
+            BleEvent::Subscribed {
+                peer,
+                max_notify_len,
+            } => {
+                // 送れないときは何もしない(切断は central がする)
+                let Some(pending) = self.sendable_chunks(max_notify_len)? else {
+                    return Ok(vec![]);
+                };
+                self.links.insert(
+                    peer.clone(),
+                    Link {
+                        pending,
+                        ..Link::default()
+                    },
+                );
+                let chunk = self.next_chunk(&peer);
+                chunk
+                    .map(|chunk| BleAction::Notify { peer, chunk })
+                    .into_iter()
+                    .collect()
+            }
+            BleEvent::NotifySent { peer } => {
+                let chunk = self.next_chunk(&peer);
+                chunk
+                    .map(|chunk| BleAction::Notify { peer, chunk })
+                    .into_iter()
+                    .collect()
+            }
+            BleEvent::ChunkReceived { peer, chunk } => {
+                let central = self.links.get(&peer).is_some_and(|l| l.central);
+                let card = match self.receive_chunk(&peer, &chunk, now_secs) {
+                    Ok(None) => return Ok(vec![]),
+                    Ok(Some(card)) => card,
+                    Err(e @ EngineError::Storage { .. }) => return Err(e),
+                    Err(_) if central => return Ok(vec![BleAction::Disconnect { peer }]),
+                    Err(_) => return Ok(vec![]),
+                };
+                let mut actions = vec![BleAction::Received { card }];
+                if let Some(link) = self.links.get_mut(&peer).filter(|l| l.central) {
+                    link.received = true;
+                    if link.done() {
+                        actions.push(BleAction::Disconnect { peer });
+                    }
+                }
+                actions
+            }
+            BleEvent::Disconnected { peer } => {
+                self.links.remove(&peer);
+                self.assembling.remove(&peer);
+                vec![]
+            }
+        })
     }
 }
 
