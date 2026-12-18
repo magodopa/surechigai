@@ -18,4 +18,7 @@ cargo run --release --bin uniffi-bindgen -- generate \
   --library target/release/libsurechigai_core.a --language swift --out-dir "$out"
 mv "$out/surechigai_coreFFI.modulemap" "$out/module.modulemap"
 
-cd ../app && xcodegen generate
+cd ../app
+# XcodeGen は include 先が無いと失敗する。署名しないビルドとテストは中身が空でよい
+[ -f local.yml ] || echo '{}' > local.yml
+xcodegen generate
