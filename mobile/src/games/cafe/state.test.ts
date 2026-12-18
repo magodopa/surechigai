@@ -31,6 +31,7 @@ const played: GameState = {
     },
   ],
   nextDishId: 3,
+  helped: { "id-そら": 1 },
 };
 
 describe("parseState", () => {
@@ -44,6 +45,7 @@ describe("parseState", () => {
       usedDeliveries: [],
       shelf: [],
       nextDishId: 1,
+      helped: {},
     });
     expect(parseState(null)).toEqual(initialState());
   });
@@ -57,6 +59,7 @@ describe("parseState", () => {
     ["version が違う", JSON.stringify({ ...played, version: 2 })],
     ["お金が数でない", JSON.stringify({ ...played, money: "420" })],
     ["ヒントの値が数でない", JSON.stringify({ ...played, hints: { pancake: "1" } })],
+    ["手伝った回数が数でない", JSON.stringify({ ...played, helped: { "id-そら": "1" } })],
     ["棚の料理に作った人がない", JSON.stringify({ ...played, shelf: [{ ...played.shelf[0], makers: undefined }] })],
     ["棚の料理の種類が知らないもの", JSON.stringify({ ...played, shelf: [{ ...played.shelf[0], category: "soup" }] })],
   ])("%s ときは、進み具合を消さずにエラーにする", (_, json) => {

@@ -1,6 +1,7 @@
 import type { Delivery } from "../../api";
 import { INGREDIENTS } from "./catalog";
 
+export type Person = { id: string; name: string };
 export type PersonGroup = { fromId: string; name: string; rarity: number; deliveries: Delivery[] };
 export type IngredientGroup = { ingredient: string; deliveries: Delivery[] };
 
