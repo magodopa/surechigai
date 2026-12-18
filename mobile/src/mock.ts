@@ -1,5 +1,5 @@
 // Tauri なしでブラウザから画面を確かめるための偽物。core.ts と同じ関数を同じ形で出す
-import type { HistoryItem, Profile } from "./core";
+import type { HistoryItem, Profile, StartupError, Status } from "./core";
 
 const PEOPLE: Pick<HistoryItem, "name" | "message">[] = [
   { name: "たろう", message: "よろしく！" },
@@ -30,7 +30,11 @@ const startPassingBy = () => {
   }, 20_000);
 };
 
-export const getStartupError = async (): Promise<string | null> => null;
+let enabled = true;
+
+export const getStartupError = async (): Promise<StartupError | null> => null;
+export const regenerateKey = async (): Promise<void> => {};
+export const getStatus = async (): Promise<Status> => ({ enabled, reason: null });
 export const getProfile = async (): Promise<Profile> => ({ ...profile });
 export const getHistory = async (): Promise<HistoryItem[]> => {
   startPassingBy();
@@ -40,4 +44,9 @@ export const saveProfile = async (name: string, message: string): Promise<void> 
   if ([...name].length > 40) throw "名前は40文字までにしてください";
   if ([...message].length > 140) throw "ひとことは140文字までにしてください";
   profile = { name, message };
+};
+export const setEnabled = async (on: boolean): Promise<Status> => {
+  if (on && profile.name.trim() === "") throw "名前を入れてから ON にしてください";
+  enabled = on;
+  return { enabled, reason: null };
 };

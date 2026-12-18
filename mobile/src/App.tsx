@@ -9,11 +9,12 @@ import { MeScreen } from "./screens/MeScreen";
 import { PeopleScreen } from "./screens/PeopleScreen";
 import { PlayScreen } from "./screens/PlayScreen";
 import { PlazaScreen } from "./screens/PlazaScreen";
+import { StartupErrorScreen } from "./screens/StartupErrorScreen";
 import "./styles.css";
 import { useSurechigai } from "./useSurechigai";
 
 export default function App() {
-  const { startupError, profile, history, arrivals, saveProfile, welcomeAll } = useSurechigai();
+  const { startupError, profile, history, arrivals, status, saveProfile, setEnabled, regenerateKey, welcomeAll } = useSurechigai();
   const [tab, setTab] = useState<Tab>("plaza");
   const [gateOpen, setGateOpen] = useState(false);
   const [myAvatar] = useMyAvatar();
@@ -28,14 +29,8 @@ export default function App() {
     if (arrivals.length > 0) setGateOpen(true);
   }, [loaded, arrivals.length]);
 
-  // 起動時に core を開けなかったときは、理由だけを出す
-  if (startupError) {
-    return (
-      <div className="app app--message">
-        <p className="bubble">{startupError}</p>
-      </div>
-    );
-  }
+  // 起動時に core を開けなかったときは、理由を出す(鍵が読めないだけなら作り直せる)
+  if (startupError) return <StartupErrorScreen error={startupError} onRegenerateKey={regenerateKey} />;
 
   if (!loaded) return <div className="app app--message">よみこみ中…</div>;
 
@@ -68,7 +63,7 @@ export default function App() {
         )}
         {tab === "people" && <PeopleScreen encounters={history} onSelect={setSelected} />}
         {tab === "play" && <PlayScreen />}
-        {tab === "me" && <MeScreen profile={profile} avatar={myAvatar} onSave={saveProfile} />}
+        {tab === "me" && <MeScreen profile={profile} avatar={myAvatar} status={status} onSave={saveProfile} onToggle={setEnabled} />}
       </main>
       <NavBar current={tab} onChange={setTab} />
       <PersonSheet person={selected} onClose={() => setSelected(undefined)} />
