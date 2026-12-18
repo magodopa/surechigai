@@ -5,9 +5,9 @@ use ed25519_dalek::SigningKey;
 
 use crate::card::{self, Card, CardError};
 use crate::chunk::{self, Reassembler};
+pub use crate::store::REENCOUNTER_SECS;
+use crate::store::{HistoryEntry, Store, StoreError};
 
-/// 同じ相手を「新しいすれ違い」として扱い直すまでの秒数
-pub const REENCOUNTER_SECS: u64 = 6 * 60 * 60;
 /// 最後の断片からこの秒数以上たった未完成のカードは捨てる
 pub const INCOMPLETE_CARD_TIMEOUT_SECS: u64 = 30;
 
@@ -27,6 +27,17 @@ pub enum EngineError {
     MessageTooLong,
     #[error("card is too large")]
     CardTooLarge,
+    // Kotlin の例外の message と衝突するので reason にしている
+    #[error("storage error: {reason}")]
+    Storage { reason: String },
+}
+
+impl From<StoreError> for EngineError {
+    fn from(e: StoreError) -> Self {
+        Self::Storage {
+            reason: e.to_string(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -46,9 +57,8 @@ pub struct Engine {
 
 struct State {
     key: SigningKey,
-    profile: Option<Card>,
+    store: Store,
     assembling: HashMap<String, Assembly>,
-    last_seen: HashMap<[u8; 32], u64>,
 }
 
 /// 組み立て中のカード。last_chunk_secs は最後に断片を受け取った時刻
@@ -65,15 +75,15 @@ pub fn generate_secret_key() -> Vec<u8> {
 
 #[uniffi::export]
 impl Engine {
-    #[uniffi::constructor]
-    pub fn new(secret_key: Vec<u8>) -> Result<Self, EngineError> {
+    /// db_path が None ならメモリ上に保存する(終了すると消える)
+    #[uniffi::constructor(default(db_path = None))]
+    pub fn new(secret_key: Vec<u8>, db_path: Option<String>) -> Result<Self, EngineError> {
         let bytes: [u8; 32] = secret_key.try_into().map_err(|_| EngineError::InvalidKey)?;
         Ok(Self {
             state: Mutex::new(State {
                 key: SigningKey::from_bytes(&bytes),
-                profile: None,
+                store: Store::open(db_path.as_deref())?,
                 assembling: HashMap::new(),
-                last_seen: HashMap::new(),
             }),
         })
     }
@@ -105,12 +115,28 @@ impl Engine {
             CardError::MessageTooLong => EngineError::MessageTooLong,
             _ => EngineError::InvalidCard,
         })?;
-        let mut s = self.state.lock().unwrap();
+        let s = self.state.lock().unwrap();
         if card::encode(&card, &s.key).len() > chunk::MAX_DATA_LEN {
             return Err(EngineError::CardTooLarge);
         }
-        s.profile = Some(card);
-        Ok(())
+        Ok(s.store.set_profile(&card)?)
+    }
+
+    pub fn profile(&self) -> Result<Option<Card>, EngineError> {
+        Ok(self.state.lock().unwrap().store.profile()?)
+    }
+
+    pub fn set_enabled(&self, enabled: bool) -> Result<(), EngineError> {
+        Ok(self.state.lock().unwrap().store.set_enabled(enabled)?)
+    }
+
+    pub fn enabled(&self) -> Result<bool, EngineError> {
+        Ok(self.state.lock().unwrap().store.enabled()?)
+    }
+
+    /// すれ違い履歴。最終受信が新しい順
+    pub fn history(&self) -> Result<Vec<HistoryEntry>, EngineError> {
+        Ok(self.state.lock().unwrap().store.history()?)
     }
 
     /// 切断した相手の未完成のカードを捨てる
@@ -125,8 +151,8 @@ impl Engine {
             return Err(EngineError::InvalidChunk);
         }
         let s = self.state.lock().unwrap();
-        let profile = s.profile.as_ref().ok_or(EngineError::NoProfile)?;
-        chunk::split(&card::encode(profile, &s.key), mtu).map_err(|_| EngineError::CardTooLarge)
+        let profile = s.store.profile()?.ok_or(EngineError::NoProfile)?;
+        chunk::split(&card::encode(&profile, &s.key), mtu).map_err(|_| EngineError::CardTooLarge)
     }
 
     /// 相手(peer: 端末の識別子)から届いた断片を渡す。カードがそろい署名が通れば Some
@@ -159,10 +185,7 @@ impl Engine {
         };
         s.assembling.remove(&peer);
         let (card, public_key) = card::decode(&bytes).map_err(|_| EngineError::InvalidCard)?;
-        let is_new = s
-            .last_seen
-            .insert(public_key, now_secs)
-            .is_none_or(|t| now_secs.saturating_sub(t) >= REENCOUNTER_SECS);
+        let is_new = s.store.record_encounter(&public_key, &card, now_secs)?;
         Ok(Some(Received {
             name: card.name,
             message: card.message,
@@ -179,7 +202,7 @@ mod tests {
     use crate::card::{MAX_MESSAGE_CHARS, MAX_NAME_CHARS};
 
     fn engine(name: &str) -> Engine {
-        let e = Engine::new(generate_secret_key()).unwrap();
+        let e = Engine::new(generate_secret_key(), None).unwrap();
         e.set_profile(name.into(), "よろしく".into(), vec![7; 500])
             .unwrap();
         e
@@ -251,7 +274,7 @@ mod tests {
 
     #[test]
     fn outgoing_requires_profile() {
-        let e = Engine::new(generate_secret_key()).unwrap();
+        let e = Engine::new(generate_secret_key(), None).unwrap();
         assert!(matches!(
             e.outgoing_chunks(100),
             Err(EngineError::NoProfile)
@@ -261,7 +284,7 @@ mod tests {
     #[test]
     fn rejects_bad_key_and_garbage_chunk() {
         assert!(matches!(
-            Engine::new(vec![1, 2, 3]),
+            Engine::new(vec![1, 2, 3], None),
             Err(EngineError::InvalidKey)
         ));
         let e = engine("あ");
@@ -269,6 +292,85 @@ mod tests {
             e.receive_chunk("x".into(), vec![0], 0),
             Err(EngineError::InvalidChunk)
         ));
+    }
+
+    #[test]
+    fn profile_enabled_history_survive_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir
+            .path()
+            .join("surechigai.db")
+            .to_str()
+            .unwrap()
+            .to_string();
+        let key = generate_secret_key();
+        let a = engine("あ");
+        let b = Engine::new(key.clone(), Some(path.clone())).unwrap();
+        assert!(!b.enabled().unwrap());
+        b.set_profile("い".into(), "やあ".into(), vec![1, 2])
+            .unwrap();
+        b.set_enabled(true).unwrap();
+        assert!(send(&a, &b, 1000).unwrap().is_new);
+        drop(b);
+
+        let b = Engine::new(key, Some(path)).unwrap();
+        assert_eq!(
+            b.profile().unwrap(),
+            Some(Card {
+                name: "い".into(),
+                message: "やあ".into(),
+                icon: vec![1, 2]
+            })
+        );
+        assert!(b.enabled().unwrap());
+        let history = b.history().unwrap();
+        assert_eq!(history.len(), 1);
+        assert_eq!(history[0].public_key, a.public_key());
+        assert_eq!(history[0].name, "あ");
+        assert_eq!((history[0].last_seen_secs, history[0].count), (1000, 1));
+        // 再起動をまたいでも再会判定は続く
+        assert!(!send(&a, &b, 1001).unwrap().is_new);
+        assert_eq!(b.history().unwrap()[0].count, 1);
+    }
+
+    #[test]
+    fn count_increases_only_after_window_from_last_receive() {
+        let (a, b) = (engine("あ"), engine("い"));
+        let step = REENCOUNTER_SECS - 1;
+        let counted = |b: &Engine| {
+            let h = b.history().unwrap();
+            (h[0].first_seen_secs, h[0].last_seen_secs, h[0].count)
+        };
+        assert!(send(&a, &b, 1000).unwrap().is_new);
+        assert!(!send(&a, &b, 1000 + step).unwrap().is_new);
+        assert_eq!(counted(&b), (1000, 1000 + step, 1));
+        // 初回からは6時間以上だが、最後の受信からは1秒足りない
+        assert!(!send(&a, &b, 1000 + 2 * step).unwrap().is_new);
+        assert_eq!(counted(&b).2, 1);
+        // 最後の受信からちょうど6時間
+        assert!(
+            send(&a, &b, 1000 + 2 * step + REENCOUNTER_SECS)
+                .unwrap()
+                .is_new
+        );
+        assert_eq!(counted(&b), (1000, 1000 + 2 * step + REENCOUNTER_SECS, 2));
+    }
+
+    #[test]
+    fn clock_going_back_is_not_new() {
+        let (a, b) = (engine("あ"), engine("い"));
+        send(&a, &b, 1000).unwrap();
+        assert!(!send(&a, &b, 10).unwrap().is_new);
+        assert_eq!(b.history().unwrap()[0].count, 1);
+    }
+
+    #[test]
+    fn history_is_newest_first() {
+        let (a, c, b) = (engine("あ"), engine("う"), engine("い"));
+        send(&a, &b, 1000).unwrap();
+        send(&c, &b, 2000).unwrap();
+        let names: Vec<_> = b.history().unwrap().into_iter().map(|e| e.name).collect();
+        assert_eq!(names, vec!["う", "あ"]);
     }
 
     #[test]
@@ -281,8 +383,7 @@ mod tests {
             e.set_profile("あ".into(), "よろしく".into(), vec![9; max + 1]),
             Err(EngineError::CardTooLarge)
         ));
-        let s = e.state.lock().unwrap();
-        assert_eq!(s.profile.as_ref().unwrap().icon.len(), max);
+        assert_eq!(e.profile().unwrap().unwrap().icon.len(), max);
     }
 
     #[test]
@@ -300,8 +401,7 @@ mod tests {
             set(0, MAX_MESSAGE_CHARS + 1),
             Err(EngineError::MessageTooLong)
         ));
-        let s = e.state.lock().unwrap();
-        let kept = s.profile.as_ref().unwrap();
+        let kept = e.profile().unwrap().unwrap();
         assert_eq!(
             (kept.name.chars().count(), kept.message.chars().count()),
             (MAX_NAME_CHARS, MAX_MESSAGE_CHARS)
@@ -328,7 +428,7 @@ mod tests {
                 Some(Err(EngineError::InvalidCard))
             ));
         }
-        assert!(b.state.lock().unwrap().last_seen.is_empty());
+        assert!(b.history().unwrap().is_empty());
     }
 
     #[test]
