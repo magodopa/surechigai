@@ -467,6 +467,24 @@ p {
   min-height: 1.6em;
 }
 
+/* すれ違い通信の ON/OFF */
+.me-form .switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.me-form .switch-row input {
+  width: 24px;
+  height: 24px;
+  accent-color: var(--ink);
+}
+
+.button-row {
+  display: flex;
+  gap: 12px;
+}
+
 /* ---- 人のくわしい情報 ---- */
 
 .sheet {
