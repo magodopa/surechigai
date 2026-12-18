@@ -244,7 +244,12 @@ impl State {
         // 時計が戻ったときは記録を残す(早く再接続しないほうに倒す)
         self.succeeded
             .retain(|_, t| now_secs.saturating_sub(*t) < RECONNECT_COOLDOWN_SECS);
-        let mut actions = self.expire_links(now_secs);
+        // Bluetooth が切れたら OS が接続をすべて切るので、時間切れの切断は頼まない
+        let mut actions = if event == BleEvent::BluetoothOff {
+            vec![]
+        } else {
+            self.expire_links(now_secs)
+        };
         actions.extend(self.handle(event, now_secs)?);
         Ok(actions)
     }
@@ -326,6 +331,14 @@ impl State {
                 None => vec![],
             },
             BleEvent::Tick => vec![],
+            // 接続や失敗の回数は捨てるが、成功の記録は残す(切り替えても同じ相手に再接続しない)
+            BleEvent::BluetoothOff => {
+                self.links.clear();
+                self.assembling.clear();
+                vec![]
+            }
+            BleEvent::BluetoothOn if self.store.enabled()? => vec![BleAction::StartRadio],
+            BleEvent::BluetoothOn => vec![],
             BleEvent::ConnectFailed { peer } => self.central_ended(peer),
             BleEvent::Ready {
                 peer,

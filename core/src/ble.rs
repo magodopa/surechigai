@@ -41,10 +41,14 @@ pub enum BleEvent {
     Disconnected { peer: String },
     /// `ScheduleTick` で頼んだ時間がたった。時間切れの確認に使う
     Tick,
+    /// Bluetooth が使えなくなった。OS がすべての接続を切るので、`Disconnected` は送らなくてよい
+    BluetoothOff,
+    /// Bluetooth が使えるようになった
+    BluetoothOn,
 }
 
 impl BleEvent {
-    /// 出来事の相手。`Tick` にはない
+    /// 出来事の相手。`Tick` と Bluetooth の切り替えにはない
     pub fn peer(&self) -> Option<&str> {
         match self {
             Self::Discovered { peer }
@@ -57,7 +61,7 @@ impl BleEvent {
             | Self::NotifySent { peer }
             | Self::ChunkReceived { peer, .. }
             | Self::Disconnected { peer } => Some(peer),
-            Self::Tick => None,
+            Self::Tick | Self::BluetoothOff | Self::BluetoothOn => None,
         }
     }
 }
@@ -90,6 +94,9 @@ pub enum BleAction {
     ScheduleTick {
         after_secs: u32,
     },
+    /// 広告とスキャンを始め直す(GATT サーバーの登録もやり直す)。`BluetoothOn` のときに、
+    /// ON の設定なら返す。ネイティブはこれまでの接続や購読の状態を捨てて、最初から始める
+    StartRadio,
 }
 
 /// 1つの相手との接続の状態。`Connect` を返してから、成功するか再試行をやめるまで残る
@@ -449,6 +456,63 @@ mod tests {
         let no_profile = Engine::new(generate_secret_key(), None).unwrap();
         no_profile.on_event(discovered(), 0).unwrap();
         assert_eq!(no_profile.on_event(ready, 0).unwrap(), disconnect);
+    }
+
+    #[test]
+    fn bluetooth_off_discards_links_partial_cards_and_failures() {
+        let (a, b) = (engine("あ", 10), engine("い", 500));
+        let mut chunks = b.outgoing_chunks(100).unwrap();
+        let last = chunks.pop().unwrap();
+        let received = |chunk| BleEvent::ChunkReceived {
+            peer: peer("p:B"),
+            chunk,
+        };
+        event(&a, discovered(), 0);
+        event(&a, connect_failed(), 0);
+        event(&a, connect_failed(), 0);
+        for chunk in chunks {
+            assert_eq!(event(&a, received(chunk), 0), vec![]);
+        }
+        let subscribed = BleEvent::Subscribed {
+            peer: peer("c:X"),
+            max_notify_len: 100,
+        };
+        assert!(!event(&a, subscribed, 0).is_empty());
+        event(&a, BleEvent::Connected { peer: peer("p:B") }, 0);
+
+        // 時間切れを過ぎていても、OS が切った接続に切断を頼まない
+        let t = u64::from(CONNECT_TIMEOUT_SECS) + 1;
+        assert_eq!(event(&a, BleEvent::BluetoothOff, t), vec![]);
+        // 送信待ちの断片は残っていない
+        let sent = BleEvent::NotifySent { peer: peer("c:X") };
+        assert_eq!(event(&a, sent, t), vec![]);
+        assert_eq!(event(&a, discovered(), t), connect(0));
+        // 残りを送っても完成しない
+        assert_eq!(event(&a, received(last), t), vec![]);
+        // 失敗の回数が残っていれば、ここで3回目になり再試行されない
+        assert_eq!(event(&a, connect_failed(), t), connect(RETRY_DELAY_SECS));
+    }
+
+    #[test]
+    fn succeeded_peer_stays_ignored_across_bluetooth_toggle() {
+        let mut pair = Pair::new(engine("あ", 10), engine("い", 10), 100);
+        pair.run(usize::MAX);
+        let a = &pair.engines[0];
+        event(a, BleEvent::BluetoothOff, 1001);
+        event(a, BleEvent::BluetoothOn, 1002);
+        assert_eq!(event(a, discovered(), 1003), vec![]);
+    }
+
+    #[test]
+    fn bluetooth_on_starts_radio_only_when_enabled() {
+        let a = engine("あ", 10);
+        a.set_enabled(true).unwrap();
+        assert_eq!(
+            event(&a, BleEvent::BluetoothOn, 0),
+            vec![BleAction::StartRadio]
+        );
+        a.set_enabled(false).unwrap();
+        assert_eq!(event(&a, BleEvent::BluetoothOn, 0), vec![]);
     }
 
     #[test]
