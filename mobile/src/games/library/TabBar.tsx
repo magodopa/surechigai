@@ -1,11 +1,12 @@
 import "./TabBar.css";
 
-export type Tab = "stacks" | "tools" | "helpers";
+export type Tab = "stacks" | "tools" | "helpers" | "shelf";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "stacks", label: "書庫" },
   { id: "tools", label: "道具" },
   { id: "helpers", label: "手伝い" },
+  { id: "shelf", label: "本棚" },
 ];
 
 interface Props {
