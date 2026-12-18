@@ -5,7 +5,7 @@ use serde_bytes::ByteBuf;
 pub const MAX_NAME_CHARS: usize = 40;
 pub const MAX_MESSAGE_CHARS: usize = 140;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
 pub struct Card {
     pub name: String,
     pub message: String,
