@@ -7,6 +7,10 @@ use std::sync::Mutex;
 
 use backend::{DeliveryItem, HistoryItem, Profile, StartupError, Status};
 use surechigai_core::engine::Engine;
+use surechigai_core::library::game::Volume;
+use surechigai_core::library::report::AwayReport;
+use surechigai_core::library::rules::{Facility, Tool};
+use surechigai_core::library::view::{LibraryOpened, LibraryState, LibraryTapped, LibraryUpdate};
 use tauri::{AppHandle, Manager, State};
 
 /// 署名鍵をファイルに置くのはパソコンだけ(開発用)。スマホでは各 OS の安全な保管場所を使う(#7、#8)
@@ -113,6 +117,96 @@ fn save_game(state: State<AppState>, json: String) -> Result<(), String> {
     state.with_engine(|engine| backend::save_game(engine, json))
 }
 
+// ミニゲーム「書庫のさがしもの」。どれも今の時刻まで進めてから処理する
+#[tauri::command]
+fn library_open(state: State<AppState>) -> Result<LibraryOpened, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_open(backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
+#[tauri::command]
+fn library_state(state: State<AppState>) -> Result<LibraryUpdate, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_state(backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
+#[tauri::command]
+fn library_away(state: State<AppState>) -> Result<Option<AwayReport>, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_away(backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
+#[tauri::command]
+fn library_tap(state: State<AppState>, count: u32) -> Result<LibraryTapped, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_tap(count, backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
+#[tauri::command]
+fn library_buy_tool(state: State<AppState>, tool: Tool) -> Result<LibraryState, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_buy_tool(tool, backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
+#[tauri::command]
+fn library_buy_facility(
+    state: State<AppState>,
+    facility: Facility,
+) -> Result<LibraryState, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_buy_facility(facility, backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
+#[tauri::command]
+fn library_shelve(state: State<AppState>, series: u8, volume: u8) -> Result<LibraryState, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_shelve(Volume { series, volume }, backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
+#[tauri::command]
+fn library_give(
+    state: State<AppState>,
+    series: u8,
+    volume: u8,
+    helper_id: String,
+) -> Result<LibraryState, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_give(Volume { series, volume }, &helper_id, backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
+#[tauri::command]
+fn library_next(state: State<AppState>) -> Result<LibraryState, String> {
+    state.with_engine(|engine| {
+        engine
+            .library_next(backend::now_secs())
+            .map_err(backend::storage_error)
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -131,7 +225,16 @@ pub fn run() {
             set_enabled,
             get_deliveries,
             load_game,
-            save_game
+            save_game,
+            library_open,
+            library_state,
+            library_away,
+            library_tap,
+            library_buy_tool,
+            library_buy_facility,
+            library_shelve,
+            library_give,
+            library_next
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
