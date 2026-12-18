@@ -82,7 +82,11 @@ export function KitchenScreen({ state, deliveries, onChange, onSales }: Props) {
         ) : (
           <>
             <h2 className="cafe-title">キッチン</h2>
-            <p className="cafe-sub">冷蔵庫の材料を2つか3つ選んで、なべに入れます</p>
+            <p className="cafe-sub">
+              {selected.length > 0
+                ? "なべの材料を押すと、冷蔵庫に戻せます"
+                : "冷蔵庫の材料を2つか3つ選んで、なべに入れます"}
+            </p>
             <ul className="cafe-pot" aria-label="なべ">
               {Array.from({ length: POT_SIZE }, (_, i) => {
                 const delivery = selected[i];
@@ -95,6 +99,9 @@ export function KitchenScreen({ state, deliveries, onChange, onSales }: Props) {
                         aria-label={`${INGREDIENTS[delivery.ingredient].name}をなべから出す`}
                       >
                         <Sprite {...INGREDIENT_SPRITES[delivery.ingredient]} scale={3} />
+                        <span className="cafe-slot__remove" aria-hidden="true">
+                          ×
+                        </span>
                       </button>
                     ) : (
                       <div className="cafe-slot cafe-slot--empty" />
