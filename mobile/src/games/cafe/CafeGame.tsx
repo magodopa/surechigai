@@ -2,12 +2,13 @@ import "./cafe.css";
 import { useEffect, useState } from "react";
 import { api, type Delivery } from "../../api";
 import type { GameProps } from "../registry";
+import { CafeTabs, type Screen } from "./CafeTabs";
 import { DeliveriesScreen } from "./DeliveriesScreen";
 import { KitchenScreen } from "./KitchenScreen";
 import { pantry } from "./kitchen";
+import { SalesScreen } from "./SalesScreen";
 import { parseState, serializeState, type GameState } from "./state";
 
-type Screen = "deliveries" | "kitchen";
 type Loaded = { deliveries: Delivery[]; state: GameState };
 
 /** Tauri のコマンドは文字列で、parseState は Error で失敗を伝えてくる */
@@ -70,6 +71,7 @@ function Cafe({ deliveries, initialState }: { deliveries: Delivery[]; initialSta
           {saveError}
         </p>
       )}
+      <CafeTabs current={screen} onChange={setScreen} />
       {screen === "deliveries" && (
         <DeliveriesScreen money={state.money} items={pantry(state, deliveries)} onKitchen={() => setScreen("kitchen")} />
       )}
@@ -78,7 +80,15 @@ function Cafe({ deliveries, initialState }: { deliveries: Delivery[]; initialSta
           state={state}
           deliveries={deliveries}
           onChange={update}
-          onDeliveries={() => setScreen("deliveries")}
+          onSales={() => setScreen("sales")}
+        />
+      )}
+      {screen === "sales" && (
+        <SalesScreen
+          state={state}
+          deliveries={deliveries}
+          onChange={update}
+          onKitchen={() => setScreen("kitchen")}
         />
       )}
     </div>
