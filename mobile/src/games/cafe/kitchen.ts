@@ -1,5 +1,6 @@
 import { INGREDIENTS, RECIPES, TOOLS, type Recipe } from "./catalog";
-import type { Delivery, Dish, GameState } from "./state";
+import type { Delivery } from "../../api";
+import type { Dish, GameState } from "./state";
 
 export type CookResult =
   | { ok: true; state: GameState; dish: Dish; discovered: boolean }
