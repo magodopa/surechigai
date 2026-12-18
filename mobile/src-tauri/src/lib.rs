@@ -207,6 +207,10 @@ fn library_next(state: State<AppState>) -> Result<LibraryState, String> {
     })
 }
 
+// Kotlin の Engine が、Tauri と同じ .so の中の core を使えるようにする
+#[cfg(target_os = "android")]
+surechigai_core::uniffi_reexport_scaffolding!();
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -236,6 +240,28 @@ pub fn run() {
             library_give,
             library_next
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|app, event| match event {
+            // Android は標準だと最後の画面が閉じたらプロセスごと終了し、常駐サービスも止まる。
+            // パソコンはウィンドウを閉じたら終了する今の動作のまま
+            #[cfg(target_os = "android")]
+            tauri::RunEvent::ExitRequested {
+                api, code: None, ..
+            } => api.prevent_exit(),
+            // プロセスが生きたまま開き直されたら、新しい Activity に画面を作り直す
+            #[cfg(target_os = "android")]
+            tauri::RunEvent::ActivityRequested { activity_id, .. } => {
+                let window =
+                    tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::default())
+                        .activity_id(activity_id)
+                        .build();
+                if let Err(e) = window {
+                    eprintln!("画面を作り直せませんでした: {e}");
+                }
+            }
+            _ => {
+                let _ = (app, event);
+            }
+        });
 }
