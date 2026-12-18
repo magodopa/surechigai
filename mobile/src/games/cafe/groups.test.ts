@@ -58,6 +58,10 @@ describe("recentPeople", () => {
       { ...delivery(5, "sugar", "d"), received_at_secs: 5 },
     ];
 
-    expect(recentPeople(deliveries, 3)).toEqual(["b", "c", "a"]);
+    expect(recentPeople(deliveries, 3)).toEqual([
+      { id: "b", name: "name-b" },
+      { id: "c", name: "name-c" },
+      { id: "a", name: "name-a" },
+    ]);
   });
 });

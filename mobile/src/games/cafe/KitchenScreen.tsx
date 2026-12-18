@@ -7,6 +7,7 @@ import { INGREDIENTS } from "./catalog";
 import { groupByIngredient } from "./groups";
 import { IngredientTag } from "./IngredientTag";
 import { cook, pantry } from "./kitchen";
+import { SERVINGS } from "./sales";
 import { COIN, dishSprite, INGREDIENT_SPRITES, STEAM } from "./sprites";
 import type { Dish, GameState } from "./state";
 
@@ -170,7 +171,7 @@ function CookedDish({ dish, discovered, used }: Cooked) {
         {dish.tier > 0 && <span className="cafe-rank">ランク {dish.tier}</span>}
         <span className="cafe-price">
           <Sprite {...COIN} scale={2} title="お金" />
-          {dish.price} <span className="cafe-soft">/ {unit}</span>
+          {dish.price} <span className="cafe-soft">/ {unit}({SERVINGS}人前できました)</span>
         </span>
       </div>
       <div className="cafe-tags cafe-tags--used">

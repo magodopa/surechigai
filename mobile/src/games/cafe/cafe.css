@@ -524,15 +524,32 @@
   font-size: 14px;
 }
 
-.cafe-receipt .cafe-receipt__sets {
+.cafe-receipt__leftovers {
   margin-top: 8px;
   padding-top: 8px;
   border-top: var(--px) solid var(--cafe-line);
+  font-size: 12px;
 }
 
-.cafe-receipt__covered {
+.cafe-order {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 14px;
+}
+
+.cafe-order__name,
+.cafe-order__set {
   display: block;
   font-size: 12px;
+}
+
+.cafe-order__set {
+  width: fit-content;
+  padding: 0 4px;
+  background: var(--cafe-tag-rare);
 }
 
 .cafe-receipt__total {
