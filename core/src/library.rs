@@ -3,4 +3,5 @@
 //! すれちがった人は手伝いの人になる。
 
 pub mod game;
+pub mod play;
 pub mod rules;
