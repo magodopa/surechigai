@@ -7,7 +7,7 @@ import { INGREDIENTS } from "./catalog";
 import { groupByIngredient } from "./groups";
 import { IngredientTag } from "./IngredientTag";
 import { cook, pantry } from "./kitchen";
-import { COIN, CUP, INGREDIENT_SPRITES, PLATE, STEAM } from "./sprites";
+import { COIN, dishSprite, INGREDIENT_SPRITES, STEAM } from "./sprites";
 import type { Dish, GameState } from "./state";
 
 const POT_SIZE = 3;
@@ -19,10 +19,10 @@ interface Props {
   state: GameState;
   deliveries: Delivery[];
   onChange: (next: GameState) => void;
-  onDeliveries: () => void;
+  onSales: () => void;
 }
 
-export function KitchenScreen({ state, deliveries, onChange, onDeliveries }: Props) {
+export function KitchenScreen({ state, deliveries, onChange, onSales }: Props) {
   const [selected, setSelected] = useState<Delivery[]>([]);
   const [cooked, setCooked] = useState<Cooked | null>(null);
   const [reason, setReason] = useState("");
@@ -67,7 +67,7 @@ export function KitchenScreen({ state, deliveries, onChange, onDeliveries }: Pro
           {cooked ? (
             <div className="cafe-dish">
               <Sprite {...STEAM} scale={6} className="cafe-steam" />
-              <Sprite {...(cooked.dish.category === "drink" ? CUP : PLATE)} scale={6} />
+              <Sprite {...dishSprite(cooked.dish.category)} scale={6} />
             </div>
           ) : (
             selected.map((s) => <Sprite key={s.id} {...INGREDIENT_SPRITES[s.ingredient]} scale={3} />)
@@ -135,15 +135,17 @@ export function KitchenScreen({ state, deliveries, onChange, onDeliveries }: Pro
             {reason}
           </p>
         )}
-        <div className="cafe-actions cafe-actions--pair">
-          <button className="px-button" onClick={onDeliveries}>
-            おとどけもの
-          </button>
-          {cooked ? (
-            <button className="px-button cafe-button--primary" onClick={() => setCooked(null)}>
+        {cooked ? (
+          <div className="cafe-actions cafe-actions--pair">
+            <button className="px-button" onClick={() => setCooked(null)}>
               もう一つ作る
             </button>
-          ) : (
+            <button className="px-button cafe-button--primary" onClick={onSales}>
+              営業する
+            </button>
+          </div>
+        ) : (
+          <div className="cafe-actions">
             <button
               className="px-button cafe-button--primary"
               onClick={handleCook}
@@ -151,8 +153,8 @@ export function KitchenScreen({ state, deliveries, onChange, onDeliveries }: Pro
             >
               つくる
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </>
   );

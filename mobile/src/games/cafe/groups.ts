@@ -23,3 +23,8 @@ export function groupByIngredient(deliveries: Delivery[]): IngredientGroup[] {
     .map((ingredient) => ({ ingredient, deliveries: deliveries.filter((delivery) => delivery.ingredient === ingredient) }))
     .filter((group) => group.deliveries.length > 0);
 }
+
+export function recentPeople(deliveries: Delivery[], count: number): string[] {
+  const newestFirst = [...deliveries].sort((a, b) => b.received_at_secs - a.received_at_secs);
+  return [...new Set(newestFirst.map((delivery) => delivery.from_id))].slice(0, count);
+}

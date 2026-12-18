@@ -1,4 +1,5 @@
 import { INK } from "../../pixel/avatarSprite";
+import type { Category } from "./catalog";
 import { CLOUD } from "../../pixel/scene";
 import type { Bitmap, Palette } from "../../pixel/Sprite";
 
@@ -107,3 +108,6 @@ export const PLATE: SpriteArt = {
   ],
   palette: { o: INK, f: "#D6A673", h: "#F5E7CF", t: "#F6F0E4", p: "#FFFCF6", q: "#E9DFCD" },
 };
+
+/** ふしぎな料理は種類がないので、皿に盛る */
+export const dishSprite = (category: Category | null): SpriteArt => (category === "drink" ? CUP : PLATE);

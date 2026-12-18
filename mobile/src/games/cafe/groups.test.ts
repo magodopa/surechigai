@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Delivery } from "../../api";
-import { groupByIngredient, groupByPerson } from "./groups";
+import { groupByIngredient, groupByPerson, recentPeople } from "./groups";
 
 const delivery = (id: number, ingredient: string, from_id: string): Delivery => ({
   id,
@@ -45,5 +45,19 @@ describe("groupByIngredient", () => {
       ["milk", [2, 4]],
       ["honey", [1]],
     ]);
+  });
+});
+
+describe("recentPeople", () => {
+  test("最近届けてくれた人から、同じ人は1回だけ、決まった人数まで選ぶ", () => {
+    const deliveries = [
+      { ...delivery(1, "milk", "a"), received_at_secs: 10 },
+      { ...delivery(2, "egg", "b"), received_at_secs: 40 },
+      { ...delivery(3, "bread", "c"), received_at_secs: 20 },
+      { ...delivery(4, "honey", "b"), received_at_secs: 30 },
+      { ...delivery(5, "sugar", "d"), received_at_secs: 5 },
+    ];
+
+    expect(recentPeople(deliveries, 3)).toEqual(["b", "c", "a"]);
   });
 });
