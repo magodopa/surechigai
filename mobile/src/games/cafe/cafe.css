@@ -37,7 +37,7 @@
   top: 0;
   z-index: 2;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-bottom: var(--px) solid var(--ink);
   background: var(--cafe-wall-band);
 }
@@ -549,4 +549,62 @@
   align-items: center;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* ---- ショップ ---- */
+
+.cafe-panel--plain {
+  border-top: 0;
+}
+
+.cafe-shop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.cafe-shop-head .cafe-balance {
+  margin-top: 0;
+}
+
+.cafe-heading + .cafe-list,
+.cafe-heading + .cafe-empty {
+  margin-top: 8px;
+}
+
+.cafe-shop-item {
+  display: grid;
+  gap: 8px;
+  padding: 12px 0;
+}
+
+.cafe-shop-item__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.cafe-shop-item__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cafe .cafe-buy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+
+.cafe-small {
+  font-size: 12px;
+}
+
+.cafe-tag--unknown {
+  padding: 2px 10px;
+  color: var(--ink-soft);
 }

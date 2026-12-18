@@ -16,9 +16,10 @@ interface Props {
   deliveries: Delivery[];
   onChange: (next: GameState) => void;
   onKitchen: () => void;
+  onShop: () => void;
 }
 
-export function SalesScreen({ state, deliveries, onChange, onKitchen }: Props) {
+export function SalesScreen({ state, deliveries, onChange, onKitchen, onShop }: Props) {
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const customers = recentPeople(deliveries, CUSTOMERS_IN_SCENE);
   const shelf = state.shelf;
@@ -87,9 +88,12 @@ export function SalesScreen({ state, deliveries, onChange, onKitchen }: Props) {
         )}
 
         {receipt ? (
-          <div className="cafe-actions">
-            <button className="px-button cafe-button--primary" onClick={onKitchen}>
+          <div className="cafe-actions cafe-actions--pair">
+            <button className="px-button" onClick={onKitchen}>
               キッチン
+            </button>
+            <button className="px-button cafe-button--primary" onClick={onShop}>
+              ショップ
             </button>
           </div>
         ) : (

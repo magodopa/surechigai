@@ -7,6 +7,7 @@ import { DeliveriesScreen } from "./DeliveriesScreen";
 import { KitchenScreen } from "./KitchenScreen";
 import { pantry } from "./kitchen";
 import { SalesScreen } from "./SalesScreen";
+import { ShopScreen } from "./ShopScreen";
 import { parseState, serializeState, type GameState } from "./state";
 
 type Loaded = { deliveries: Delivery[]; state: GameState };
@@ -89,8 +90,10 @@ function Cafe({ deliveries, initialState }: { deliveries: Delivery[]; initialSta
           deliveries={deliveries}
           onChange={update}
           onKitchen={() => setScreen("kitchen")}
+          onShop={() => setScreen("shop")}
         />
       )}
+      {screen === "shop" && <ShopScreen state={state} onChange={update} />}
     </div>
   );
 }

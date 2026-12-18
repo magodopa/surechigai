@@ -1,9 +1,10 @@
-export type Screen = "deliveries" | "kitchen" | "sales";
+export type Screen = "deliveries" | "kitchen" | "sales" | "shop";
 
 const TABS: { id: Screen; label: string }[] = [
   { id: "deliveries", label: "おとどけもの" },
   { id: "kitchen", label: "キッチン" },
   { id: "sales", label: "営業" },
+  { id: "shop", label: "ショップ" },
 ];
 
 export function CafeTabs({ current, onChange }: { current: Screen; onChange: (screen: Screen) => void }) {
