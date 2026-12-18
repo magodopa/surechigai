@@ -1,8 +1,5 @@
 import type { Category } from "./catalog";
 
-/** 材料が届いた記録。core が保存していて、アプリの API から受け取る */
-export type Delivery = { id: number; from_id: string; from_name: string; ingredient: string; received_at_secs: number };
-
 export type Dish = {
   id: number;
   recipeId: string | null;

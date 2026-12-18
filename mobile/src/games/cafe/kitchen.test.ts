@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { cook, pantry } from "./kitchen";
-import { initialState, type Delivery, type GameState } from "./state";
+import type { Delivery } from "../../api";
+import { initialState, type GameState } from "./state";
 
 const delivery = (id: number, ingredient: string, from_name = "あおい"): Delivery => ({
   id,

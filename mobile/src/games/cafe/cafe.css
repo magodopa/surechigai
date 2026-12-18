@@ -1,0 +1,213 @@
+/* 喫茶だけで使う色。アプリ全体の色より彩度を抑えて、落ち着いたお店にする */
+.cafe {
+  --cafe-wall: #f2e6d1;
+  --cafe-wall-band: #e8d9be;
+  --cafe-sky: #b7d3dd;
+  --cafe-wood: #a26e4a;
+  --cafe-wood-top: #b9845a;
+  --cafe-plank: #8e6042;
+  --cafe-paper: #f3ebdc;
+  --cafe-paper-dot: #f9f3e8;
+  --cafe-surface: #fffcf6;
+  --cafe-line: #ede3d2;
+  --cafe-tag: #eaddc6;
+  --cafe-tag-rare: #f3dfa2;
+  --cafe-warn: #9a4b40;
+
+  /* カウンターの天板の高さ。人や料理はここに乗せる */
+  --cafe-counter-top: 164px;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow-y: auto;
+  background: var(--cafe-paper);
+}
+
+/* ---- お店の絵 ---- */
+
+.cafe-scene {
+  position: relative;
+  flex: none;
+  height: 232px;
+  overflow: hidden;
+  background: var(--cafe-wall);
+}
+
+.cafe-scene__art {
+  position: absolute;
+  inset: 0;
+}
+
+.cafe-scene__band {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 16px;
+  background: var(--cafe-wall-band);
+}
+
+.cafe-scene__counter {
+  position: absolute;
+  inset: var(--cafe-counter-top) 0 0;
+  border-top: var(--px) solid var(--ink);
+  background:
+    linear-gradient(var(--cafe-wood-top) 0 12px, var(--ink) 12px 16px, transparent 16px),
+    repeating-linear-gradient(90deg, transparent 0 96px, var(--cafe-plank) 96px 100px),
+    var(--cafe-wood);
+}
+
+.cafe-money {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px 0 8px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-surface);
+}
+
+.cafe-window {
+  position: absolute;
+  top: 32px;
+  right: 26px;
+  width: 88px;
+  height: 88px;
+  border: var(--px) solid var(--ink);
+  background: var(--cafe-sky);
+}
+
+.cafe-window::before,
+.cafe-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  background: var(--ink);
+}
+
+.cafe-window::before {
+  top: 0;
+  bottom: 0;
+  left: calc(50% - var(--px) / 2);
+  width: var(--px);
+}
+
+.cafe-window::after {
+  left: 0;
+  right: 0;
+  top: calc(50% - var(--px) / 2);
+  height: var(--px);
+}
+
+.cafe-window--wide {
+  right: 34px;
+  width: 136px;
+  height: 100px;
+}
+
+.cafe-window__cloud {
+  position: absolute;
+  top: 16px;
+  left: 12px;
+}
+
+.cafe-window-sill {
+  position: absolute;
+  top: 132px;
+  right: 26px;
+  width: 152px;
+  height: 12px;
+  border-top: var(--px) solid var(--ink);
+  background: var(--cafe-wood);
+}
+
+.cafe-shelf {
+  position: absolute;
+  top: 52px;
+  left: 24px;
+  display: flex;
+  align-items: flex-end;
+  gap: 18px;
+  width: 144px;
+  padding: 0 12px 12px;
+  background: linear-gradient(to top, var(--ink) 0 var(--px), var(--cafe-wood) var(--px) 12px, transparent 12px);
+}
+
+.cafe-visitors,
+.cafe-counter-items {
+  position: absolute;
+  bottom: calc(100% - var(--cafe-counter-top));
+  display: flex;
+  align-items: flex-end;
+}
+
+.cafe-visitors {
+  left: 28px;
+  gap: 16px;
+}
+
+.cafe-visitor {
+  position: relative;
+}
+
+.cafe-visitor__parcel {
+  position: absolute;
+  left: 8px;
+  bottom: -8px;
+}
+
+.cafe-counter-items {
+  left: 0;
+  right: 0;
+  justify-content: center;
+  gap: 24px;
+}
+
+.cafe-dish {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+.cafe-steam {
+  animation: cafe-steam 2s steps(1) infinite;
+}
+
+@keyframes cafe-steam {
+  50% {
+    translate: 0 -6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cafe-steam {
+    animation: none;
+  }
+}
+
+.cafe-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.cafe-tags--used {
+  margin-top: 12px;
+  gap: 8px;
+}
+
+.cafe-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  background: var(--cafe-tag);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cafe-tag--rare {
+  background: var(--cafe-tag-rare);
+}
