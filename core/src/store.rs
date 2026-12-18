@@ -32,7 +32,16 @@ pub struct HistoryEntry {
     pub count: u64,
 }
 
-/// プロフィール・ON/OFF・すれ違い履歴の保存先
+/// すれ違った相手が届けてくれた材料1つ分
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct Delivery {
+    pub id: u64,
+    pub public_key: Vec<u8>,
+    pub ingredient: String,
+    pub received_at_secs: u64,
+}
+
+/// プロフィール・ON/OFF・すれ違い履歴・ミニゲームの保存先
 pub struct Store {
     db: Connection,
 }
@@ -44,7 +53,7 @@ impl Store {
             Some(path) => Connection::open(path)?,
             None => Connection::open_in_memory()?,
         };
-        // profile と settings は id = 1 の1行だけ持つ
+        // profile と settings と game_state は id = 1 の1行だけ持つ
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS profile (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -63,6 +72,16 @@ impl Store {
                 first_seen INTEGER NOT NULL,
                 last_seen INTEGER NOT NULL,
                 count INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS deliveries (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                public_key BLOB NOT NULL,
+                ingredient TEXT NOT NULL,
+                received_at INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS game_state (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                json TEXT NOT NULL
             );",
         )?;
         Ok(Self { db })
@@ -113,15 +132,17 @@ impl Store {
     }
 
     /// 受け取ったカードを履歴に記録し、新しいすれ違いなら true を返す。
-    /// 前回の受信から REENCOUNTER_SECS 以上空いたときだけ回数を増やす
+    /// 前回の受信から REENCOUNTER_SECS 以上空いたときだけ回数を増やし、材料(ingredient)を1つ届ける
     pub fn record_encounter(
         &self,
         public_key: &[u8; 32],
         card: &Card,
+        ingredient: &str,
         now_secs: u64,
     ) -> Result<bool, StoreError> {
-        let last_seen: Option<u64> = self
-            .db
+        // 履歴の回数と届いた材料の数がずれないよう、まとめて書き込む
+        let tx = self.db.unchecked_transaction()?;
+        let last_seen: Option<u64> = tx
             .query_row(
                 "SELECT last_seen FROM encounters WHERE public_key = ?1",
                 [public_key],
@@ -130,7 +151,8 @@ impl Store {
             .optional()?;
         // 時計が戻っても新規扱いにしない
         let is_new = last_seen.is_none_or(|t| now_secs.saturating_sub(t) >= REENCOUNTER_SECS);
-        self.db.execute(
+        let now = to_sql_int(now_secs)?;
+        tx.execute(
             "INSERT INTO encounters (public_key, name, message, first_seen, last_seen, count)
              VALUES (?1, ?2, ?3, ?4, ?4, 1)
              ON CONFLICT (public_key) DO UPDATE SET
@@ -138,14 +160,15 @@ impl Store {
                 message = excluded.message,
                 last_seen = excluded.last_seen,
                 count = count + ?5",
-            params![
-                public_key,
-                card.name,
-                card.message,
-                to_sql_int(now_secs)?,
-                is_new
-            ],
+            params![public_key, card.name, card.message, now, is_new],
         )?;
+        if is_new {
+            tx.execute(
+                "INSERT INTO deliveries (public_key, ingredient, received_at) VALUES (?1, ?2, ?3)",
+                params![public_key, ingredient, now],
+            )?;
+        }
+        tx.commit()?;
         Ok(is_new)
     }
 
@@ -167,6 +190,40 @@ impl Store {
         })?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
+
+    /// 届いた順
+    pub fn deliveries(&self) -> Result<Vec<Delivery>, StoreError> {
+        let mut stmt = self.db.prepare(
+            "SELECT id, public_key, ingredient, received_at FROM deliveries ORDER BY id",
+        )?;
+        let rows = stmt.query_map([], |row| {
+            Ok(Delivery {
+                id: get_secs(row, 0)?,
+                public_key: row.get(1)?,
+                ingredient: row.get(2)?,
+                received_at_secs: get_secs(row, 3)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// 中身は画面が決める JSON で、ここでは解釈しない
+    pub fn set_game_state(&self, json: &str) -> Result<(), StoreError> {
+        self.db.execute(
+            "INSERT OR REPLACE INTO game_state (id, json) VALUES (1, ?1)",
+            [json],
+        )?;
+        Ok(())
+    }
+
+    pub fn game_state(&self) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .db
+            .query_row("SELECT json FROM game_state WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+            .optional()?)
+    }
 }
 
 #[cfg(test)]
@@ -181,12 +238,75 @@ mod tests {
             message: "".into(),
             icon: vec![],
         };
-        assert!(store.record_encounter(&[1; 32], &card, u64::MAX).is_err());
+        assert!(
+            store
+                .record_encounter(&[1; 32], &card, "milk", u64::MAX)
+                .is_err()
+        );
         assert!(store.history().unwrap().is_empty());
+        assert!(store.deliveries().unwrap().is_empty());
     }
 
     #[test]
     fn enabled_defaults_to_off() {
         assert!(!Store::open(None).unwrap().enabled().unwrap());
+    }
+
+    #[test]
+    fn only_new_encounters_deliver_an_ingredient() {
+        let store = Store::open(None).unwrap();
+        let card = Card {
+            name: "あ".into(),
+            message: "".into(),
+            icon: vec![],
+        };
+        let deliveries = || -> Vec<_> {
+            store
+                .deliveries()
+                .unwrap()
+                .into_iter()
+                .map(|d| (d.public_key, d.ingredient, d.received_at_secs))
+                .collect()
+        };
+        assert!(
+            store
+                .record_encounter(&[1; 32], &card, "milk", 1000)
+                .unwrap()
+        );
+        assert_eq!(deliveries(), [(vec![1; 32], "milk".to_string(), 1000)]);
+
+        let again = 1000 + REENCOUNTER_SECS - 1;
+        assert!(
+            !store
+                .record_encounter(&[1; 32], &card, "honey", again)
+                .unwrap()
+        );
+        assert_eq!(deliveries().len(), 1);
+
+        let later = again + REENCOUNTER_SECS;
+        assert!(
+            store
+                .record_encounter(&[1; 32], &card, "egg", later)
+                .unwrap()
+        );
+        assert_eq!(
+            deliveries(),
+            [
+                (vec![1; 32], "milk".to_string(), 1000),
+                (vec![1; 32], "egg".to_string(), later),
+            ]
+        );
+    }
+
+    #[test]
+    fn game_state_is_none_until_saved_and_overwritten_by_next_save() {
+        let store = Store::open(None).unwrap();
+        assert_eq!(store.game_state().unwrap(), None);
+        store.set_game_state(r#"{"coins":1}"#).unwrap();
+        store.set_game_state(r#"{"coins":2}"#).unwrap();
+        assert_eq!(
+            store.game_state().unwrap().as_deref(),
+            Some(r#"{"coins":2}"#)
+        );
     }
 }
