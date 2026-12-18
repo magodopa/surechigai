@@ -4,7 +4,7 @@ import * as core from "./core";
 import * as mock from "./mock";
 
 export const api: typeof core = isTauri() ? core : mock;
-export type { HistoryItem, Profile } from "./core";
+export type { HistoryItem, Profile, StartupError, Status } from "./core";
 
 /** core の card.rs の上限と同じ値。入力欄の文字数表示に使う */
 export const MAX_NAME_CHARS = 40;

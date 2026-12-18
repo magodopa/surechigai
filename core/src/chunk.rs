@@ -149,9 +149,10 @@ mod tests {
             Err(ChunkError::TooLarge)
         );
         let header = |total: u16| [0, 0, (total >> 8) as u8, total as u8, 1];
-        assert_eq!(Reassembler::new().push(&header(1024)), Ok(None));
+        let max = MAX_CHUNKS as u16;
+        assert_eq!(Reassembler::new().push(&header(max)), Ok(None));
         assert_eq!(
-            Reassembler::new().push(&header(1025)),
+            Reassembler::new().push(&header(max + 1)),
             Err(ChunkError::TooLarge)
         );
     }

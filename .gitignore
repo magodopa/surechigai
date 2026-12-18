@@ -5,3 +5,4 @@ app/Info/
 app/build/
 app/*.xcodeproj
 app/local.yml
+docs/superpowers/
