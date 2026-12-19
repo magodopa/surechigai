@@ -1,0 +1,52 @@
+name: Slides Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - slides/**
+      - mobile/src/**
+      - .github/workflows/slides-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: slides-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: 依存を入れる
+        working-directory: slides
+        run: bun install --frozen-lockfile
+
+      - name: テスト
+        working-directory: slides
+        run: bun test
+
+      - name: ビルド
+        working-directory: slides
+        run: bun run build
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: slides/dist
+
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
