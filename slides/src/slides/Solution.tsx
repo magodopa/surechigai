@@ -9,10 +9,10 @@ export function Solution() {
     <div className="page page--plaza">
       <div className="ground" aria-hidden />
       <motion.h2 className="title" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.3, ease: steps }}>
-        すれ違うだけで、仲間の<em>気配</em>が集まる。
+        すれ違うだけで、仲間に<em>会える</em>。
       </motion.h2>
       <motion.p className="lead" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.7, ease: steps }}>
-        近くの人とカードを交換して、広場に人が集まるアプリ「すれ違い」。
+        近くの人とカードを交換して、広場に人が集まるアプリ「passby」。
       </motion.p>
       {PEOPLE.map(({ id, near: [x, y] }) => (
         <Person key={id} id={id} x={x} y={y} near />

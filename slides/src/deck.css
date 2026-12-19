@@ -60,3 +60,34 @@ body {
   background: var(--pink);
   opacity: 1;
 }
+
+.ping {
+  position: absolute;
+  right: 40px;
+  bottom: 36px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
+  background: var(--pink);
+  opacity: 0;
+  animation: ping-blink 1.8s steps(1) forwards;
+}
+
+@keyframes ping-blink {
+  0%,
+  33%,
+  66% {
+    opacity: 1;
+  }
+  16%,
+  50%,
+  83%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+}

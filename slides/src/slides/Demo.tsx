@@ -18,11 +18,12 @@ const Phones = () =>
 export function Demo() {
   return (
     <div className="demo">
-      <div className="demo-track">
-        <Phones />
-        <Phones />
+      <div className="demo-enter">
+        <div className="demo-track">
+          <Phones />
+          <Phones />
+        </div>
       </div>
-      <p className="demo-note">ブラウザのモックデータで収録した画面です</p>
     </div>
   );
 }

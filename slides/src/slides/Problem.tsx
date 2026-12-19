@@ -11,7 +11,7 @@ export function Problem() {
         大学に行く理由が、<em>授業だけ</em>。
       </motion.h2>
       <motion.p className="lead" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.5, delay: 0.4, ease: steps }}>
-        同じ学科の仲間は、同じ校舎にいるのに、気配が見えない。
+        俺、お前らに会いたいんすよ
       </motion.p>
       {PEOPLE.map(({ id, far: [x, y] }) => (
         <Person key={id} id={id} x={x} y={y} near={false} />

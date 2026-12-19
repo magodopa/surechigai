@@ -8,5 +8,9 @@ export default defineConfig({
   plugins: [react()],
   base: "./",
   resolve: { alias: { "@app": appSrc }, dedupe: ["react", "react-dom"] },
-  server: { port: 1430, fs: { allow: [".."] } },
+  server: {
+    port: 1430,
+    fs: { allow: [".."] },
+    proxy: { "/ws": { target: "ws://localhost:1432", ws: true } },
+  },
 });
