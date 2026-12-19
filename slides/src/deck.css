@@ -1,0 +1,62 @@
+:root {
+  --ink: #3a2a5c;
+  --ink-soft: #6f5f93;
+  --paper: #fff6fb;
+  --pink: #ff6fb5;
+  --yellow: #ffd23f;
+  --mint: #4fe0c0;
+  --blue: #5ec8ff;
+  --font: "DotGothic16", "Hiragino Sans", sans-serif;
+  font-family: var(--font);
+  -webkit-font-smoothing: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.viewport {
+  position: fixed;
+  inset: 0;
+}
+
+.stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.progress {
+  position: absolute;
+  left: 48px;
+  bottom: 28px;
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  z-index: 1;
+}
+
+.progress li {
+  width: 16px;
+  height: 16px;
+  background: var(--ink-soft);
+  opacity: 0.35;
+}
+
+.progress li.is-current {
+  background: var(--pink);
+  opacity: 1;
+}
